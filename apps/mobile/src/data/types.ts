@@ -193,7 +193,7 @@ export interface EquipmentIncrement {
 }
 
 /** M3: optional dated body measurement. No photos, no appearance scores. */
-export type MeasurementType = 'body-weight' | 'waist' | 'chest' | 'hip' | 'arm' | 'thigh';
+export type MeasurementType = 'body-weight' | 'waist' | 'chest' | 'hip' | 'arm' | 'thigh' | 'neck' | 'shoulders' | 'forearm' | 'calf';
 export type MeasurementUnit = 'kg' | 'lb' | 'cm' | 'in';
 export interface Measurement {
   id: string;
@@ -230,6 +230,18 @@ export const DEFAULT_COACH: CoachSettings = {
   tierReached: 1,
   tierReachedOn: null,
 };
+
+/**
+ * Fotoğraf günlüğü: metadata only. The image file lives in app storage on the
+ * device (PhotoFiles); it is never part of a backup and never analysed.
+ */
+export type PhotoPose = 'front' | 'side' | 'back' | 'other';
+export interface ProgressPhoto {
+  id: string;
+  takenOn: string;
+  pose: PhotoPose;
+  recordedAt: string;
+}
 
 /** Beslenme: free-text meal with optional macros, stored on the device only. */
 export interface Meal {
@@ -370,6 +382,11 @@ export interface StoreTx {
   insertHealthMarker(m: HealthMarker): Promise<void>;
   /** Hard delete, like measurements. */
   deleteHealthMarker(id: string): Promise<void>;
+  /** Photo journal metadata. Not part of dumpAll/replaceAll (never in a backup). */
+  listPhotos(): Promise<ProgressPhoto[]>;
+  insertPhoto(p: ProgressPhoto): Promise<void>;
+  deletePhoto(id: string): Promise<void>;
+  deleteAllPhotos(): Promise<void>;
   listMeals(fromDate: string, toDate: string): Promise<Meal[]>;
   getMeal(id: string): Promise<Meal | null>;
   insertMeal(m: Meal): Promise<void>;

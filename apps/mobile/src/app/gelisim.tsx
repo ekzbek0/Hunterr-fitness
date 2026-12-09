@@ -14,6 +14,7 @@ import { Button, Card, Screen, StorageGate, T } from '@/ui/components';
 import { ContinuityGrid } from '@/ui/progress/continuity-grid';
 import { ExerciseCharts } from '@/ui/progress/exercise-charts';
 import { MeasurementsSection } from '@/ui/progress/measurements-view';
+import { PhotoJournal } from '@/ui/progress/photos-view';
 import { RecordsSection, WeeklySetsSection } from '@/ui/progress/records-view';
 import { WorkoutHistory } from '@/ui/progress/workout-history';
 import { C, S } from '@/ui/theme';
@@ -139,6 +140,7 @@ function Progress() {
         onSave={onSave}
         onDelete={onDelete}
       />
+      <PhotoJournal today={snap.today} />
     </Screen>
   );
 }

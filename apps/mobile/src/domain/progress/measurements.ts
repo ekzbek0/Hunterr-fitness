@@ -6,7 +6,7 @@
 import type { Measurement, MeasurementType, MeasurementUnit } from '@/data/types';
 import { parseDecimal } from '@/domain/training/workout';
 
-export const MEASUREMENT_TYPES: readonly MeasurementType[] = ['body-weight', 'waist', 'chest', 'hip', 'arm', 'thigh'];
+export const MEASUREMENT_TYPES: readonly MeasurementType[] = ['body-weight', 'waist', 'chest', 'hip', 'arm', 'thigh', 'neck', 'shoulders', 'forearm', 'calf'];
 
 export const UNITS_FOR_TYPE: Record<MeasurementType, readonly MeasurementUnit[]> = {
   'body-weight': ['kg', 'lb'],
@@ -15,6 +15,10 @@ export const UNITS_FOR_TYPE: Record<MeasurementType, readonly MeasurementUnit[]>
   hip: ['cm', 'in'],
   arm: ['cm', 'in'],
   thigh: ['cm', 'in'],
+  neck: ['cm', 'in'],
+  shoulders: ['cm', 'in'],
+  forearm: ['cm', 'in'],
+  calf: ['cm', 'in'],
 };
 
 /** Plausible input ranges (inclusive) per unit; guards against typos only. */

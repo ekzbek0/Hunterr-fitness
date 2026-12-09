@@ -469,7 +469,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
       order.push(`cancel (profile still there: ${(await dump(repo)).profile !== null})`);
     });
     // SQLite rebuilds its file (secure_delete + WAL truncate + VACUUM); IndexedDB cannot promise that.
-    expect(r).toEqual({ status: 'deleted', storagePurged: backend.name === 'SQLite' });
+    expect(r).toEqual({ status: 'deleted', storagePurged: backend.name === 'SQLite', photoFilesCleared: true });
     expect(order).toEqual(['cancel (profile still there: true)']);
     const empty = await dump(repo);
     expect(empty.profile).toBeNull();

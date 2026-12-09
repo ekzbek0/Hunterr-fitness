@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 
 import { COUNT_LABELS } from '@/domain/backup/summary';
 import { pickBackupFile, saveBackupFile, sweepBackupTemp, TEMP_LEFT_NOTICE } from '@/platform/backup-file';
+import { photoFiles } from '@/platform/photo-files';
 import type { BackupService, ImportPreview } from '@/services/backup-service';
 import { formatBackupError } from '@/ui/backup-errors';
 import { Button, Card, T } from '@/ui/components';
@@ -81,16 +82,17 @@ export function BackupPanel({
 
   const doDelete = () =>
     run(async () => {
-      const r = await backup.deleteAllData(cancelReminders);
+      const r = await backup.deleteAllData(cancelReminders, () => photoFiles.clear());
       setConfirmDelete(false);
       if (r.status === 'deleted') {
         setPicked(null);
         const tempsGone = sweepBackupTemp();
-        const parts = ['Uygulamadaki tüm AVCI kayıtları ve planlı hatırlatıcılar silindi.'];
+        const parts = ['Uygulamadaki tüm AVCI kayıtları, fotoğraf günlüğü ve planlı hatırlatıcılar silindi.'];
+        if (!r.photoFilesCleared) parts.push('Bazı fotoğraf dosyaları şu an silinemedi; Gelişim ekranı bir sonraki açılışta onları temizler.');
         if (!r.storagePurged) parts.push('Depolama katmanı, silinen kayıtların izlerinin dosyadan tamamen temizlendiğini doğrulayamıyor.');
         if (!tempsGone) parts.push(TEMP_LEFT_NOTICE);
         parts.push('Dışa aktardığın yedek dosyaları ve daha önce alınmış cihaz/iCloud yedekleri bu işlemle silinmez.');
-        setMsg({ text: parts.join(' '), tone: r.storagePurged && tempsGone ? 'ok' : 'error' });
+        setMsg({ text: parts.join(' '), tone: r.storagePurged && tempsGone && r.photoFilesCleared ? 'ok' : 'error' });
         await afterChange();
       } else {
         setMsg({ text: r.message, tone: 'error' });
@@ -103,8 +105,9 @@ export function BackupPanel({
       <Text style={T.h3}>Yedekleme ve geri yükleme</Text>
       <Text style={T.muted}>
         Yedek, bu cihazdaki tüm kayıtları (görevler, günlük kontroller, antrenman profili, program sürümleri, setler, XP
-        defteri, öneri kararları, ölçümler, ayarlar) sürümlü tek bir dosyaya yazar. Sildiğin ölçümler yedeğe girmez. Dosya
-        şifrelenmez ve sağlık verisi içerir; güvendiğin bir yerde sakla.
+        defteri, öneri kararları, ölçümler, sağlık değerleri, öğünler, ayarlar) sürümlü tek bir dosyaya yazar. Sildiğin
+        ölçümler yedeğe girmez. Fotoğraf günlüğü hiçbir zaman yedeğe girmez ve geri yükleme ona dokunmaz. Dosya şifrelenmez ve
+        sağlık verisi içerir; güvendiğin bir yerde sakla.
       </Text>
       <Button label="Yedeği dışa aktar" disabled={busy} onPress={doExport} testID="backup-export" />
       <Button label="Yedek dosyası seç" variant="secondary" disabled={busy} onPress={doPick} testID="backup-pick" />

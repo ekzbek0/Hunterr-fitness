@@ -22,6 +22,7 @@ import type {
   Measurement,
   HealthMarker,
   Meal,
+  ProgressPhoto,
   SetLog,
   WeeklyCycle,
   WeeklyReview,
@@ -58,6 +59,12 @@ const toMeal = (r: Row): Meal => ({
   proteinG: optNum(r.protein_g),
   carbsG: optNum(r.carbs_g),
   fatG: optNum(r.fat_g),
+  recordedAt: str(r.recorded_at),
+});
+const toPhoto = (r: Row): ProgressPhoto => ({
+  id: str(r.id),
+  takenOn: str(r.taken_on),
+  pose: str(r.pose) as ProgressPhoto['pose'],
   recordedAt: str(r.recorded_at),
 });
 const toProfile = (r: Row): Profile => ({
@@ -422,6 +429,18 @@ function sqlTx(d: SqlDriver): StoreTx {
     },
     async deleteHealthMarker(id) {
       await d.run('DELETE FROM health_marker WHERE id = ?', [id]);
+    },
+    async listPhotos() {
+      return (await d.all<Row>('SELECT * FROM progress_photo ORDER BY taken_on DESC, recorded_at DESC')).map(toPhoto);
+    },
+    async insertPhoto(p) {
+      await d.run('INSERT INTO progress_photo (id, taken_on, pose, recorded_at) VALUES (?, ?, ?, ?)', [p.id, p.takenOn, p.pose, p.recordedAt]);
+    },
+    async deletePhoto(id) {
+      await d.run('DELETE FROM progress_photo WHERE id = ?', [id]);
+    },
+    async deleteAllPhotos() {
+      await d.run('DELETE FROM progress_photo');
     },
     async listMeals(fromDate, toDate) {
       const rows = await d.all<Row>('SELECT * FROM meal WHERE local_date >= ? AND local_date <= ? ORDER BY local_date DESC, recorded_at DESC', [fromDate, toDate]);

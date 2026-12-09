@@ -61,7 +61,7 @@ export type ImportResult =
 
 export type DeleteResult =
   /** `storagePurged` false: rows are gone, but the storage layer could not confirm that no residue of them remains in its files. */
-  | { status: 'deleted'; storagePurged: boolean }
+  | { status: 'deleted'; storagePurged: boolean; /** false: photo files could not be removed now; they are swept later. */ photoFilesCleared: boolean }
   | { status: 'failed'; stage: 'reminders' | 'storage'; message: string };
 
 export function emptyBackupData(): BackupData {
@@ -177,7 +177,7 @@ export class BackupService {
    * Deletes every local record. Reminders are cancelled first so none fires for
    * deleted data; if cancelling fails, nothing is deleted.
    */
-  async deleteAllData(cancelReminders: () => Promise<void>): Promise<DeleteResult> {
+  async deleteAllData(cancelReminders: () => Promise<void>, clearPhotoFiles: () => Promise<void> = async () => undefined): Promise<DeleteResult> {
     try {
       await cancelReminders();
     } catch {
@@ -192,7 +192,10 @@ export class BackupService {
     try {
       await this.repo.transaction(async (tx) => {
         await tx.replaceAll(empty);
+        // The photo journal is not in a backup, so replaceAll leaves it; delete all removes it too.
+        await tx.deleteAllPhotos();
         if (backupContents(await tx.dumpAll()) !== expectedContents) throw new Error('delete verification failed');
+        if ((await tx.listPhotos()).length > 0) throw new Error('delete verification failed');
       });
     } catch {
       return { status: 'failed', stage: 'storage', message: 'Veriler silinemedi; kayıtların değiştirilmedi. Lütfen tekrar dene.' };
@@ -203,6 +206,14 @@ export class BackupService {
     } catch {
       storagePurged = false;
     }
-    return { status: 'deleted', storagePurged };
+    // Records are gone; image files go next. A failure leaves only unreferenced files,
+    // which the photo journal sweeps on its next load.
+    let photoFilesCleared = true;
+    try {
+      await clearPhotoFiles();
+    } catch {
+      photoFilesCleared = false;
+    }
+    return { status: 'deleted', storagePurged, photoFilesCleared };
   }
 }

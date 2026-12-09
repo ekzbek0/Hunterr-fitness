@@ -44,6 +44,14 @@
         {
           "enableRemoteNotifications": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AVCI, ilerleme fotoğrafı seçmen için fotoğraflarına yalnızca sen seçtiğinde erişir. Fotoğraflar cihazında kalır.",
+          "cameraPermission": "AVCI, ilerleme fotoğrafı çekmen için kamerayı yalnızca sen istediğinde kullanır. Fotoğraflar cihazında kalır.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

@@ -13,6 +13,10 @@ export const MEASUREMENT_TYPE_LABELS: Record<MeasurementType, string> = {
   hip: 'Kalça çevresi',
   arm: 'Kol çevresi',
   thigh: 'Uyluk çevresi',
+  neck: 'Boyun çevresi',
+  shoulders: 'Omuz çevresi',
+  forearm: 'Ön kol çevresi',
+  calf: 'Baldır çevresi',
 };
 
 export const MEASUREMENT_UNIT_LABELS: Record<MeasurementUnit, string> = { kg: 'kg', lb: 'lb', cm: 'cm', in: 'inç' };

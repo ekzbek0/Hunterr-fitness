@@ -12,6 +12,7 @@ import type {
   Measurement,
   HealthMarker,
   Meal,
+  ProgressPhoto,
   AvciRepository,
   DailyCheckin,
   EquipmentIncrement,
@@ -30,7 +31,7 @@ import type {
   WorkoutSession,
 } from '../types';
 
-export const DOCUMENT_SCHEMA_VERSION = 6;
+export const DOCUMENT_SCHEMA_VERSION = 7;
 
 export interface AvciDocument {
   schemaVersion: number;
@@ -57,6 +58,8 @@ export interface AvciDocument {
   healthMarkers: HealthMarker[];
   // v6 (Beslenme)
   meals: Meal[];
+  // v7: photo journal metadata (never in a backup)
+  photos: ProgressPhoto[];
 }
 
 export interface StoredDocument {
@@ -92,6 +95,7 @@ export function emptyDocument(): AvciDocument {
     settings: structuredClone(DEFAULT_SETTINGS),
     healthMarkers: [],
     meals: [],
+    photos: [],
   };
 }
 
@@ -142,6 +146,11 @@ export function migrateDocument(input: AvciDocument): AvciDocument {
     doc.meals = [];
     doc.settings = normalizeSettings(doc.settings);
     doc.schemaVersion = 6;
+  }
+  if (doc.schemaVersion === 6) {
+    // Beslenme -> Ölçüler v2: additive. New measurement types need no change here; photos start empty.
+    doc.photos = [];
+    doc.schemaVersion = 7;
   }
   return doc;
 }
@@ -300,6 +309,18 @@ function docTx(doc: AvciDocument): StoreTx {
     deleteHealthMarker: async (id) => {
       doc.healthMarkers = doc.healthMarkers.filter((x) => x.id !== id);
     },
+    listPhotos: async () =>
+      clone([...doc.photos].sort((a, b) => b.takenOn.localeCompare(a.takenOn) || b.recordedAt.localeCompare(a.recordedAt))),
+    insertPhoto: async (p) => {
+      if (doc.photos.some((x) => x.id === p.id)) throw new Error('UNIQUE constraint failed: progress_photo.id');
+      doc.photos.push(clone(p));
+    },
+    deletePhoto: async (id) => {
+      doc.photos = doc.photos.filter((x) => x.id !== id);
+    },
+    deleteAllPhotos: async () => {
+      doc.photos = [];
+    },
     listMeals: async (from, to) =>
       clone(
         doc.meals
@@ -322,7 +343,8 @@ function docTx(doc: AvciDocument): StoreTx {
       doc.settings = clone(v);
     },
     dumpAll: async () => {
-      const { schemaVersion: _v, ...rest } = clone(doc);
+      // Photos are device-only: never part of a backup.
+      const { schemaVersion: _v, photos: _p, ...rest } = clone(doc);
       return { ...rest, settings: normalizeSettings(rest.settings) } as BackupData;
     },
     replaceAll: async (data) => {

@@ -225,6 +225,34 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX meal_date ON meal(local_date);
     `,
   },
+  {
+    // Ölçüler v2 + fotoğraf günlüğü. SQLite cannot alter a CHECK constraint, so the
+    // measurement table is rebuilt (every row copied) inside this migration's transaction.
+    version: 7,
+    sql: `
+      CREATE TABLE measurement_v7 (
+        id TEXT PRIMARY KEY NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('body-weight','waist','chest','hip','arm','thigh','neck','shoulders','forearm','calf')),
+        value REAL NOT NULL CHECK (value > 0),
+        unit TEXT NOT NULL CHECK (unit IN ('kg','lb','cm','in')),
+        measured_on TEXT NOT NULL,
+        recorded_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+      INSERT INTO measurement_v7 (id, type, value, unit, measured_on, recorded_at, deleted_at)
+        SELECT id, type, value, unit, measured_on, recorded_at, deleted_at FROM measurement ORDER BY rowid;
+      DROP INDEX measurement_type_date;
+      DROP TABLE measurement;
+      ALTER TABLE measurement_v7 RENAME TO measurement;
+      CREATE INDEX measurement_type_date ON measurement(type, measured_on);
+      CREATE TABLE progress_photo (
+        id TEXT PRIMARY KEY NOT NULL,
+        taken_on TEXT NOT NULL,
+        pose TEXT NOT NULL CHECK (pose IN ('front','side','back','other')),
+        recorded_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
