@@ -13,6 +13,7 @@ export interface BackupCounts {
   measurements: number;
   deletedMeasurements: number;
   healthMarkers: number;
+  meals: number;
   ledger: number;
 }
 
@@ -45,6 +46,7 @@ export function summarizeBackup(data: BackupData): BackupSummary {
       measurements: visible.length,
       deletedMeasurements: data.measurements.length - visible.length,
       healthMarkers: data.healthMarkers.length,
+      meals: data.meals.length,
       ledger: data.ledger.length,
     },
     totalXp: data.ledger.filter((e) => e.profileId === profileId).reduce((s, e) => s + e.awardedXp, 0),
@@ -64,5 +66,6 @@ export const COUNT_LABELS: readonly [keyof BackupCounts, string][] = [
   ['proposals', 'Yük önerileri'],
   ['measurements', 'Ölçümler'],
   ['healthMarkers', 'Sağlık değerleri'],
+  ['meals', 'Öğünler'],
   ['ledger', 'XP kayıtları'],
 ];

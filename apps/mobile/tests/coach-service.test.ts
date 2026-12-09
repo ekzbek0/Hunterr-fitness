@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { MIGRATIONS } from '@/data/sqlite/migrations';
 import { createSqliteRepository } from '@/data/sqlite/sqlite-repository';
-import { DEFAULT_COACH } from '@/data/types';
+import { DEFAULT_COACH, DEFAULT_NUTRITION } from '@/data/types';
 
 import type { AvciRepository, BackupData } from '@/data/types';
 import { backupChecksum, BACKUP_VERSION, parseBackupText } from '@/domain/backup/format';
@@ -167,7 +167,9 @@ describe.each(backends)('coach service ($name)', (backend) => {
     // A v1 file (written before Koç): no healthMarkers table, no coach settings.
     const v1data = structuredClone(env.data) as Record<string, unknown>;
     delete v1data.healthMarkers;
+    delete v1data.meals;
     delete (v1data.settings as Record<string, unknown>).coach;
+    delete (v1data.settings as Record<string, unknown>).nutrition;
     const v1 = JSON.stringify({ ...env, version: 1, checksum: backupChecksum(v1data as unknown as BackupData), data: v1data });
     const parsed = parseBackupText(v1);
     expect(parsed.ok).toBe(true);
@@ -175,6 +177,11 @@ describe.each(backends)('coach service ($name)', (backend) => {
     const after = await repo.transaction((tx) => tx.dumpAll());
     expect(after.healthMarkers).toEqual([]);
     expect(after.settings.coach.supplements).toEqual([]);
+    expect(after.meals).toEqual([]);
+    expect(after.settings.nutrition).toEqual(DEFAULT_NUTRITION);
+    // A v1 file that already carries a later table is refused, not merged.
+    const mixed = { ...v1data, meals: [] };
+    expect(parseBackupText(JSON.stringify({ ...env, version: 1, checksum: backupChecksum(mixed as unknown as BackupData), data: mixed })).ok).toBe(false);
 
     // v2 shape rules: a v1 file must not carry v2 tables; unknown marker types are refused.
     const bad = structuredClone(env.data);
@@ -185,7 +192,7 @@ describe.each(backends)('coach service ($name)', (backend) => {
   });
 });
 
-describe('SQLite v4 (M3) -> v5 (Koç)', () => {
+describe('SQLite v4 (M3) -> latest (Koç + Beslenme)', () => {
   let dir = '';
   beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'avci-mig5-'))));
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -204,7 +211,9 @@ describe('SQLite v4 (M3) -> v5 (Koç)', () => {
       speechEnabled: false,
       reminders: { enabled: true, times: ['07:30'] },
       coach: DEFAULT_COACH,
+      nutrition: DEFAULT_NUTRITION,
     });
+    expect(await repo.transaction((tx) => tx.listMeals('2000-01-01', '2100-01-01'))).toEqual([]);
     await repo.close();
   });
 });

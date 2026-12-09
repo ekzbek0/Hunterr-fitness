@@ -1,5 +1,6 @@
 import type { DeclaredUse, HealthMarker } from '@/domain/coach/health';
 import type { SupplementId } from '@/domain/coach/supplements';
+import type { NutritionGoal, NutritionTargets } from '@/domain/nutrition/targets';
 import type { MultiplierHalves } from '@/domain/game/economy';
 import type { CoreResolution, SlotKind } from '@/domain/game/quests';
 import type { IncrementKey, LoadConvention } from '@/domain/training/catalog';
@@ -230,17 +231,39 @@ export const DEFAULT_COACH: CoachSettings = {
   tierReachedOn: null,
 };
 
+/** Beslenme: free-text meal with optional macros, stored on the device only. */
+export interface Meal {
+  id: string;
+  localDate: string;
+  name: string;
+  kcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  recordedAt: string;
+}
+
+/** User-owned nutrition targets (estimate or typed). Null until the user sets them. */
+export interface NutritionSettings {
+  goal: NutritionGoal | null;
+  targets: NutritionTargets | null;
+}
+
+export const DEFAULT_NUTRITION: NutritionSettings = { goal: null, targets: null };
+
 /** M3: local preferences. Reminders and speech are off until the user turns them on. */
 export interface AppSettings {
   speechEnabled: boolean;
   reminders: { enabled: boolean; times: string[] };
   coach: CoachSettings;
+  nutrition: NutritionSettings;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   speechEnabled: true,
   reminders: { enabled: false, times: [] },
   coach: DEFAULT_COACH,
+  nutrition: DEFAULT_NUTRITION,
 };
 
 /**
@@ -252,7 +275,7 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
   const d = structuredClone(DEFAULT_SETTINGS);
   if (!raw) return d;
   const r = structuredClone(raw);
-  return { ...d, ...r, coach: { ...d.coach, ...(r.coach ?? {}) } };
+  return { ...d, ...r, coach: { ...d.coach, ...(r.coach ?? {}) }, nutrition: { ...d.nutrition, ...(r.nutrition ?? {}) } };
 }
 
 /** Every persisted record, as exported/restored by the backup feature. */
@@ -272,6 +295,7 @@ export interface BackupData {
   proposals: ProgressionProposal[];
   increments: EquipmentIncrement[];
   measurements: Measurement[];
+  meals: Meal[];
   /** Koç: lab values / home blood pressure typed by the user. */
   healthMarkers: HealthMarker[];
   settings: AppSettings;
@@ -331,6 +355,11 @@ export interface StoreTx {
   insertHealthMarker(m: HealthMarker): Promise<void>;
   /** Hard delete, like measurements. */
   deleteHealthMarker(id: string): Promise<void>;
+  listMeals(fromDate: string, toDate: string): Promise<Meal[]>;
+  getMeal(id: string): Promise<Meal | null>;
+  insertMeal(m: Meal): Promise<void>;
+  /** Hard delete, like measurements. */
+  deleteMeal(id: string): Promise<void>;
   getSettings(): Promise<AppSettings>;
   putSettings(s: AppSettings): Promise<void>;
 

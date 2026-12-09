@@ -208,6 +208,23 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX health_marker_type_date ON health_marker(type, measured_on);
     `,
   },
+  {
+    // Beslenme: meal log. Additive; nutrition targets live in the settings JSON.
+    version: 6,
+    sql: `
+      CREATE TABLE meal (
+        id TEXT PRIMARY KEY NOT NULL,
+        local_date TEXT NOT NULL,
+        name TEXT NOT NULL,
+        kcal REAL CHECK (kcal IS NULL OR kcal >= 0),
+        protein_g REAL CHECK (protein_g IS NULL OR protein_g >= 0),
+        carbs_g REAL CHECK (carbs_g IS NULL OR carbs_g >= 0),
+        fat_g REAL CHECK (fat_g IS NULL OR fat_g >= 0),
+        recorded_at TEXT NOT NULL
+      );
+      CREATE INDEX meal_date ON meal(local_date);
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

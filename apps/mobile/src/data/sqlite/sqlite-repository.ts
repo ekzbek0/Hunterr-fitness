@@ -21,6 +21,7 @@ import type {
   BackupData,
   Measurement,
   HealthMarker,
+  Meal,
   SetLog,
   WeeklyCycle,
   WeeklyReview,
@@ -47,6 +48,16 @@ const toHealthMarker = (r: Row): HealthMarker => ({
   refLow: optNum(r.ref_low),
   refHigh: optNum(r.ref_high),
   measuredOn: str(r.measured_on),
+  recordedAt: str(r.recorded_at),
+});
+const toMeal = (r: Row): Meal => ({
+  id: str(r.id),
+  localDate: str(r.local_date),
+  name: str(r.name),
+  kcal: optNum(r.kcal),
+  proteinG: optNum(r.protein_g),
+  carbsG: optNum(r.carbs_g),
+  fatG: optNum(r.fat_g),
   recordedAt: str(r.recorded_at),
 });
 const toProfile = (r: Row): Profile => ({
@@ -412,6 +423,23 @@ function sqlTx(d: SqlDriver): StoreTx {
     async deleteHealthMarker(id) {
       await d.run('DELETE FROM health_marker WHERE id = ?', [id]);
     },
+    async listMeals(fromDate, toDate) {
+      const rows = await d.all<Row>('SELECT * FROM meal WHERE local_date >= ? AND local_date <= ? ORDER BY local_date DESC, recorded_at DESC', [fromDate, toDate]);
+      return rows.map(toMeal);
+    },
+    async getMeal(id) {
+      const r = await d.first<Row>('SELECT * FROM meal WHERE id = ?', [id]);
+      return r ? toMeal(r) : null;
+    },
+    async insertMeal(m) {
+      await d.run(
+        'INSERT INTO meal (id, local_date, name, kcal, protein_g, carbs_g, fat_g, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [m.id, m.localDate, m.name, m.kcal, m.proteinG, m.carbsG, m.fatG, m.recordedAt],
+      );
+    },
+    async deleteMeal(id) {
+      await d.run('DELETE FROM meal WHERE id = ?', [id]);
+    },
     async getSettings() {
       const r = await d.first<Row>("SELECT value FROM app_setting WHERE key = 'settings'");
       return normalizeSettings(r ? (JSON.parse(str(r.value)) as AppSettings) : null);
@@ -444,6 +472,7 @@ function sqlTx(d: SqlDriver): StoreTx {
         increments: await all('SELECT * FROM equipment_increment ORDER BY rowid', toIncrement),
         measurements: await all('SELECT * FROM measurement ORDER BY rowid', toMeasurement),
         healthMarkers: await all('SELECT * FROM health_marker ORDER BY rowid', toHealthMarker),
+        meals: await all('SELECT * FROM meal ORDER BY rowid', toMeal),
         settings: normalizeSettings(settingsRow ? (JSON.parse(str(settingsRow.value)) as AppSettings) : null),
       };
     },
@@ -451,7 +480,7 @@ function sqlTx(d: SqlDriver): StoreTx {
       // Children first (foreign keys), all inside the caller's transaction.
       for (const t of ['set_log', 'progression_proposal', 'weekly_review', 'workout_session', 'schedule_move', 'quest_slot',
         'daily_checkin', 'xp_ledger', 'plan_version', 'training_profile', 'weekly_cycle', 'equipment_increment',
-        'measurement', 'health_marker', 'app_setting', 'task_day', 'profile']) {
+        'measurement', 'health_marker', 'meal', 'app_setting', 'task_day', 'profile']) {
         await d.run(`DELETE FROM ${t}`);
       }
       const self = sqlTx(d);
@@ -471,6 +500,7 @@ function sqlTx(d: SqlDriver): StoreTx {
       for (const x of data.increments) await self.putIncrement(x);
       for (const x of data.measurements) await self.insertMeasurement(x);
       for (const x of data.healthMarkers) await self.insertHealthMarker(x);
+      for (const x of data.meals) await self.insertMeal(x);
       for (const x of data.ledger) {
         if ((await self.insertLedger(x)) === 'conflict') throw new Error('UNIQUE constraint failed: xp_ledger');
       }

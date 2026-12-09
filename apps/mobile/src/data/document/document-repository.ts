@@ -11,6 +11,7 @@ import type {
   BackupData,
   Measurement,
   HealthMarker,
+  Meal,
   AvciRepository,
   DailyCheckin,
   EquipmentIncrement,
@@ -29,7 +30,7 @@ import type {
   WorkoutSession,
 } from '../types';
 
-export const DOCUMENT_SCHEMA_VERSION = 5;
+export const DOCUMENT_SCHEMA_VERSION = 6;
 
 export interface AvciDocument {
   schemaVersion: number;
@@ -54,6 +55,8 @@ export interface AvciDocument {
   settings: AppSettings;
   // v5 (Koç)
   healthMarkers: HealthMarker[];
+  // v6 (Beslenme)
+  meals: Meal[];
 }
 
 export interface StoredDocument {
@@ -88,6 +91,7 @@ export function emptyDocument(): AvciDocument {
     measurements: [],
     settings: structuredClone(DEFAULT_SETTINGS),
     healthMarkers: [],
+    meals: [],
   };
 }
 
@@ -132,6 +136,12 @@ export function migrateDocument(input: AvciDocument): AvciDocument {
     doc.healthMarkers = [];
     doc.settings = normalizeSettings(doc.settings);
     doc.schemaVersion = 5;
+  }
+  if (doc.schemaVersion === 5) {
+    // Koç -> Beslenme: additive. Meals start empty; settings gain nutrition defaults.
+    doc.meals = [];
+    doc.settings = normalizeSettings(doc.settings);
+    doc.schemaVersion = 6;
   }
   return doc;
 }
@@ -289,6 +299,23 @@ function docTx(doc: AvciDocument): StoreTx {
     },
     deleteHealthMarker: async (id) => {
       doc.healthMarkers = doc.healthMarkers.filter((x) => x.id !== id);
+    },
+    listMeals: async (from, to) =>
+      clone(
+        doc.meals
+          .filter((m) => m.localDate >= from && m.localDate <= to)
+          .sort((a, b) => b.localDate.localeCompare(a.localDate) || b.recordedAt.localeCompare(a.recordedAt)),
+      ),
+    getMeal: async (id) => {
+      const m = doc.meals.find((x) => x.id === id);
+      return m ? clone(m) : null;
+    },
+    insertMeal: async (m) => {
+      if (doc.meals.some((x) => x.id === m.id)) throw new Error('UNIQUE constraint failed: meal.id');
+      doc.meals.push(clone(m));
+    },
+    deleteMeal: async (id) => {
+      doc.meals = doc.meals.filter((x) => x.id !== id);
     },
     getSettings: async () => normalizeSettings(doc.settings),
     putSettings: async (v) => {

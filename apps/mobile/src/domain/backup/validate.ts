@@ -12,6 +12,8 @@
 import type { BackupData, MeasurementType, MeasurementUnit } from '@/data/types';
 import { HEALTH_MARKER_TYPES, validateHealthMarker } from '@/domain/coach/health';
 import { SUPPLEMENTS } from '@/domain/coach/supplements';
+import { validateMeal } from '@/domain/nutrition/meals';
+import { validateTargets, type NutritionTargets } from '@/domain/nutrition/targets';
 import { TIER_RULES } from '@/domain/coach/tier';
 import { awardedXp, isMultiplierHalves, XP } from '@/domain/game/economy';
 import { SLOT_KEYS, validateHabitKeys } from '@/domain/game/quests';
@@ -178,7 +180,7 @@ function record(out: IssueList, v: unknown, path: string, keys: readonly string[
 
 const KEYS = {
   data: ['profile', 'taskDays', 'slots', 'checkins', 'ledger', 'trainingProfile', 'plans', 'moves', 'sessions', 'sets',
-    'weeklyCycles', 'weeklyReviews', 'proposals', 'increments', 'measurements', 'healthMarkers', 'settings'],
+    'weeklyCycles', 'weeklyReviews', 'proposals', 'increments', 'measurements', 'healthMarkers', 'meals', 'settings'],
   profile: ['id', 'timezone', 'multiplierHalves', 'habitKeys', 'createdAt', 'confirmedAt'],
   taskDay: ['id', 'sequence', 'localDate', 'timezone', 'openedAt', 'closedAt', 'multiplierHalves', 'lastSeenAt'],
   slot: ['taskDayId', 'slotKey', 'kind', 'title', 'baseXp', 'status', 'resolution', 'completedAt', 'version', 'workoutSessionId'],
@@ -201,7 +203,10 @@ const KEYS = {
   increment: ['key', 'unit', 'value'],
   equipmentIncrement: ['key', 'unit', 'value', 'confirmedAt'],
   measurement: ['id', 'type', 'value', 'unit', 'measuredOn', 'recordedAt', 'deletedAt'],
-  settings: ['speechEnabled', 'reminders', 'coach'],
+  settings: ['speechEnabled', 'reminders', 'coach', 'nutrition'],
+  nutrition: ['goal', 'targets'],
+  targets: ['kcal', 'proteinG', 'carbsG', 'fatG'],
+  meal: ['id', 'localDate', 'name', 'kcal', 'proteinG', 'carbsG', 'fatG', 'recordedAt'],
   reminders: ['enabled', 'times'],
   coach: ['pplStartedOn', 'declaredUse', 'nextLabDue', 'supplements', 'tierReached', 'tierReachedOn'],
   healthMarker: ['id', 'type', 'value', 'secondary', 'refLow', 'refHigh', 'measuredOn', 'recordedAt'],
@@ -588,6 +593,35 @@ function checkHealthMarker(out: IssueList, v: unknown, path: string) {
   if (!res.ok) f.rule(false, res.error === 'reference' ? 'refHigh' : res.error === 'secondary' ? 'secondary' : 'value', 'geçerli bir sağlık değeri olmalı');
 }
 
+function checkMeal(out: IssueList, v: unknown, path: string) {
+  const f = record(out, v, path, KEYS.meal);
+  if (!f) return;
+  const r = f.rec;
+  f.id('id');
+  f.date('localDate');
+  f.iso('recordedAt');
+  const nums = ['kcal', 'proteinG', 'carbsG', 'fatG'] as const;
+  if (!f.rule(typeof r.name === 'string' && nums.every((k) => r[k] === null || typeof r[k] === 'number'), 'name', 'ad metin, değerler sayı olmalı')) return;
+  // Same rules as typing the meal in the app; stored values are already normalised.
+  const res = validateMeal({ name: r.name as string, kcal: r.kcal as number | null, proteinG: r.proteinG as number | null, carbsG: r.carbsG as number | null, fatG: r.fatG as number | null });
+  if (!res.ok) f.rule(false, res.error === 'name' || res.error === 'empty' ? 'name' : res.error === 'protein' ? 'proteinG' : res.error === 'carbs' ? 'carbsG' : res.error === 'fat' ? 'fatG' : 'kcal', 'geçerli bir öğün olmalı');
+  else f.rule(res.value.name === r.name, 'name', 'başında/sonunda boşluk olmamalı');
+}
+
+const NUTRITION_GOALS = ['bulk', 'maintain', 'cut'] as const;
+
+function checkNutrition(out: IssueList, v: unknown) {
+  const f = record(out, v, 'settings.nutrition', KEYS.nutrition);
+  if (!f) return;
+  const r = f.rec;
+  if (r.goal !== null) f.oneOf('goal', NUTRITION_GOALS);
+  if (r.targets === null) return;
+  const t = record(out, r.targets, 'settings.nutrition.targets', KEYS.targets);
+  if (!t) return;
+  const res = validateTargets(t.rec as unknown as NutritionTargets);
+  if (!res.ok) t.rule(false, 'kcal', 'geçerli beslenme hedefi olmalı');
+}
+
 const DECLARED_USE = ['none', 'declared', 'prefer-not-to-say'] as const;
 
 function checkCoach(out: IssueList, v: unknown) {
@@ -613,6 +647,7 @@ function checkSettings(out: IssueList, v: unknown) {
   if (!f) return;
   f.bool('speechEnabled');
   checkCoach(out, f.rec.coach);
+  checkNutrition(out, f.rec.nutrition);
   const rem = record(out, f.rec.reminders, 'settings.reminders', KEYS.reminders);
   if (!rem) return;
   rem.bool('enabled');
@@ -669,6 +704,7 @@ function checkIntegrity(out: IssueList, d: BackupData) {
   unique(out, d.increments, 'increments', (x) => `${x.key}|${x.unit}`, 'ekipman artışı');
   unique(out, d.measurements, 'measurements', (x) => x.id, 'kimlik');
   unique(out, d.healthMarkers, 'healthMarkers', (x) => x.id, 'kimlik');
+  unique(out, d.meals, 'meals', (x) => x.id, 'kimlik');
   const active = d.sessions.filter((s) => s.status === 'in-progress');
   if (active.length > 1) out.add('duplicate', 'sessions', 'sessions: aynı anda en fazla bir antrenman sürebilir.');
   unique(
@@ -875,6 +911,7 @@ export function validateBackupData(input: unknown): DataValidation {
   table(out, data, 'increments', checkIncrement);
   table(out, data, 'measurements', checkMeasurement);
   table(out, data, 'healthMarkers', checkHealthMarker);
+  table(out, data, 'meals', checkMeal);
   checkSettings(out, data.settings);
   if (out.total > 0) return { ok: false, errors: out.issues, totalErrors: out.total };
 

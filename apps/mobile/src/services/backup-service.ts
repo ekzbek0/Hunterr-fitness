@@ -82,6 +82,7 @@ export function emptyBackupData(): BackupData {
     increments: [],
     measurements: [],
     healthMarkers: [],
+    meals: [],
     settings: structuredClone(DEFAULT_SETTINGS),
   };
 }

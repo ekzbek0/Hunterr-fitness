@@ -170,9 +170,12 @@ function CoachLink() {
     <Card accent={C.violet}>
       <Text style={T.h3}>Koç</Text>
       <Text style={T.muted}>
-        Günün brifingi, İtiş-Çekiş-Bacak planı, antrenman kademesi, yasal takviyeler ve sağlık izlemi. Çevrimdışı ve kural tabanlı.
+        Günün brifingi, İtiş-Çekiş-Bacak planı, beslenme ve protein hedefi, antrenman kademesi, yasal takviyeler ve sağlık izlemi. Çevrimdışı ve kural tabanlı.
       </Text>
-      <Button label="Koç’u aç" variant="secondary" testID="open-coach" onPress={() => router.push('/koc')} />
+      <View style={T.row}>
+        <Button label="Koç’u aç" variant="secondary" testID="open-coach" onPress={() => router.push('/koc')} />
+        <Button label="Beslenme" variant="secondary" testID="open-nutrition" onPress={() => router.push('/beslenme')} />
+      </View>
     </Card>
   );
 }

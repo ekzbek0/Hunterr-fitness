@@ -187,7 +187,7 @@ try {
   const backupPath = join(profileDir, 'yedek.json');
   await download.saveAs(backupPath);
   const env = JSON.parse(readFileSync(backupPath, 'utf8'));
-  check(download.suggestedFilename() === 'avci-yedek-2026-11-09.json' && env.format === 'avci-backup' && env.version === 1, 'versioned backup file downloaded');
+  check(download.suggestedFilename() === 'avci-yedek-2026-11-09.json' && env.format === 'avci-backup' && env.version === 2, 'versioned backup file downloaded');
   check(env.data.sets.length === 2 && env.data.ledger.length === 2 && env.data.measurements.length === 1 && env.data.plans.length >= 1, 'backup holds sets, XP ledger, plan versions and measurements');
 
   // Change data after the export so a restore is visible.

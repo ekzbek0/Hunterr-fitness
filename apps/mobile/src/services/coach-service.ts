@@ -16,6 +16,7 @@ import { isValidTimeZone, localDateIn } from '@/domain/game/task-day';
 import type { Program, ProgramChange } from '@/domain/training/program';
 import { suggestCore } from '@/domain/training/readiness';
 import { addDays, buildWeek, weekStartOf } from '@/domain/training/schedule';
+import { coachNutrition } from '@/services/nutrition-service';
 import { AvciService, systemClock, type Clock, type TrainingResult } from '@/services/avci-service';
 
 /** Window for tier performance evidence (finished sessions). */
@@ -45,8 +46,8 @@ export class CoachService {
   constructor(
     private readonly repo: AvciRepository,
     private readonly clock: Clock = systemClock,
-    /** Optional hook (F2 nutrition) that supplies today's targets inside the same transaction. */
-    private readonly nutrition?: (tx: StoreTx, today: string) => Promise<CoachNutritionTargets | null>,
+    /** Supplies today's nutrition targets inside the same transaction (default: the meal log). */
+    private readonly nutrition: (tx: StoreTx, today: string) => Promise<CoachNutritionTargets | null> = coachNutrition,
   ) {
     this.avci = new AvciService(repo, clock);
   }
@@ -90,7 +91,7 @@ export class CoachService {
         weightKg: weight && weight.unit === 'kg' ? weight.value : null,
         tier: { tier: coach.tierReached, next: tierEval.next },
         supplements: coach.supplements,
-        nutrition: this.nutrition ? await this.nutrition(tx, today) : null,
+        nutrition: await this.nutrition(tx, today),
       });
       return {
         status: 'ok',

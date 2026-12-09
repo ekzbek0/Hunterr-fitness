@@ -4,7 +4,7 @@
  * every check (size, JSON, format, version, checksum, full data validation)
  * before the caller may write anything. Pure: the time is passed in.
  */
-import { DEFAULT_COACH, type BackupData } from '@/data/types';
+import { DEFAULT_COACH, DEFAULT_NUTRITION, type BackupData } from '@/data/types';
 
 import { canonicalJson } from './canonical-json';
 import { sha256Hex } from './sha256';
@@ -141,18 +141,23 @@ export function parseBackupText(text: unknown): ParsedBackup {
 function upgradeBackupData(data: Record<string, unknown>, version: number, list: IssueList): Record<string, unknown> | null {
   if (version >= BACKUP_VERSION) return data;
   // v1 -> v2: the Koç tables must not already exist in a v1 file.
-  if ('healthMarkers' in data) {
-    list.add('structure', 'healthMarkers', 'Sürüm 1 yedekte bu tablo olamaz: "healthMarkers".');
-    return null;
+  for (const t of ['healthMarkers', 'meals']) {
+    if (t in data) {
+      list.add('structure', t, `Sürüm 1 yedekte bu tablo olamaz: "${t}".`);
+      return null;
+    }
   }
   const settings = data.settings;
-  if (isRec(settings) && 'coach' in settings) {
-    list.add('structure', 'settings.coach', 'Sürüm 1 yedekte bu alan olamaz: "settings.coach".');
-    return null;
+  for (const k of ['coach', 'nutrition']) {
+    if (isRec(settings) && k in settings) {
+      list.add('structure', `settings.${k}`, `Sürüm 1 yedekte bu alan olamaz: "settings.${k}".`);
+      return null;
+    }
   }
   return {
     ...data,
     healthMarkers: [],
-    settings: isRec(settings) ? { ...settings, coach: structuredClone(DEFAULT_COACH) } : settings,
+    meals: [],
+    settings: isRec(settings) ? { ...settings, coach: structuredClone(DEFAULT_COACH), nutrition: structuredClone(DEFAULT_NUTRITION) } : settings,
   };
 }
