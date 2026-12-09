@@ -13,6 +13,10 @@ describe('target estimate (PPL plan formula; an estimate, not a prescription)', 
   it('never goes below the calorie floor and refuses implausible weights', () => {
     expect(estimateTargets(40, 'cut').kcal).toBe(KCAL_FLOOR);
     expect(() => estimateTargets(10, 'bulk')).toThrow(RangeError);
+    // Heavy users: the estimate stays inside what the app accepts as a target.
+    for (const kg of [182, 200, 250, 300]) {
+      for (const goal of ['bulk', 'maintain', 'cut'] as const) expect(validateTargets(estimateTargets(kg, goal)).ok).toBe(true);
+    }
     expect(() => estimateTargets(Number.NaN, 'bulk')).toThrow(RangeError);
   });
   it('manual targets: bounded, calorie floor enforced, macros must roughly fit the calories', () => {

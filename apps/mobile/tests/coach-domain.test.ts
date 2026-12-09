@@ -123,6 +123,24 @@ describe('health markers (yellow/red product thresholds)', () => {
     const red = evaluateHealth({ markers: [bp(182, 100, '2026-12-09')], declaredUse: 'none', nextLabDue: null, today });
     expect(red.level).toBe('red');
   });
+  it('a crisis-level latest reading is red on its own; old readings do not dilute the average', () => {
+    const bp = (s: number, d: number, on: string) => m('blood-pressure', s, on, { secondary: d, id: `bp-${on}` });
+    const crisis = evaluateHealth({
+      markers: [bp(118, 76, '2026-12-07'), bp(120, 78, '2026-12-08'), bp(185, 125, '2026-12-09')],
+      declaredUse: 'none',
+      nextLabDue: null,
+      today,
+    });
+    expect(crisis.level).toBe('red');
+    // Two normal readings from months ago do not pull a recent high reading under 140/90.
+    const recentHigh = evaluateHealth({
+      markers: [bp(110, 70, '2026-06-01'), bp(112, 70, '2026-06-02'), bp(150, 96, '2026-12-08')],
+      declaredUse: 'none',
+      nextLabDue: null,
+      today,
+    });
+    expect(recentHigh.level).toBe('yellow');
+  });
   it('ALT/AST need the lab reference: above it yellow, above 3x red, without it only a note', () => {
     expect(evaluateHealth({ markers: [m('alt', 45, '2026-12-01', { refHigh: 40 })], declaredUse: 'none', nextLabDue: null, today }).level).toBe('yellow');
     expect(evaluateHealth({ markers: [m('ast', 130, '2026-12-01', { refHigh: 40 })], declaredUse: 'none', nextLabDue: null, today }).level).toBe('red');
@@ -264,6 +282,23 @@ describe('orchestrator (Şef): fixed agent order, deterministic output', () => {
     expect(out.training.mesocycle?.deload).toBe(true);
     expect(out.training.guidance.join(' ')).toMatch(/1 set/);
     expect(out).not.toHaveProperty('planChange');
+  });
+  it('mesocycle guidance never asks for less than RIR 2 (progression evidence rule)', () => {
+    for (const day of ['2026-11-11', '2026-11-18', '2026-11-25', '2026-12-02']) {
+      const g = runCoach({ ...input, today: day }).training.guidance.join(' ');
+      expect(g).not.toMatch(/RIR [01]\b|RIR 1-2|0-1/);
+    }
+  });
+  it('yellow health: the RIR floor replaces the week guidance (no contradicting numbers)', () => {
+    const out = runCoach({
+      ...input,
+      today: '2026-11-25',
+      health: { markers: [m('hematocrit', 51, '2026-11-20')], declaredUse: 'none', nextLabDue: null },
+    });
+    expect(out.training.recommendation).toBe('train-reduced');
+    const rirs = [...out.training.guidance.join(' ').matchAll(/RIR (\d)/g)].map((x) => Number(x[1]));
+    expect(rirs.length).toBeGreaterThan(0);
+    expect(rirs.every((r) => r >= 3)).toBe(true);
   });
   it('red health pauses training, removes caffeine and offers recovery', () => {
     const out = runCoach({

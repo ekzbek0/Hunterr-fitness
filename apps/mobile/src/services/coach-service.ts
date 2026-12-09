@@ -120,7 +120,9 @@ export class CoachService {
   }
 
   async addHealthMarker(input: HealthMarkerInput): Promise<TrainingResult<HealthMarker>> {
-    const today = this.localToday();
+    // Same "today" as the rest of the app: the open task day's local date.
+    const snap = await this.avci.loadToday();
+    const today = snap.today?.localDate ?? this.localToday();
     const v = validateHealthMarker(input, today);
     if (!v.ok) return { status: 'rejected', reason: 'invalid', detail: v.error };
     return this.repo.transaction(async (tx) => {

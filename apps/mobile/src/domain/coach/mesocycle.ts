@@ -18,7 +18,15 @@ export interface MesocycleWeek {
   rirGuide: string;
 }
 
-const GUIDE = ['RIR 2', 'RIR 1-2', 'RIR 1, izolede 0-1', 'RIR 1, izolede 0-1', 'Deload: hareket başına 1 set, yük %10-15 aşağı, RIR 4'];
+// Never below RIR 2: TRAINING_RULES needs RIR >= 2 in every work set as evidence
+// for a load increase, and the accepted PPL prescription is RIR 2.
+const GUIDE = [
+  'RIR 2-3, tekniği oturt',
+  'RIR 2, tekrar aralığının üstüne doğru ilerle',
+  'RIR 2, en yoğun hafta; RIR 2’nin altına inme',
+  'RIR 2, haftalık değerlendirmede yük artışı önerisi gelebilir',
+  'Deload önerisi: istersen hareket başına 1 set ve daha hafif yük, RIR 4',
+];
 
 function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);

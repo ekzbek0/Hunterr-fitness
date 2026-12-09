@@ -7,6 +7,10 @@
  * only with a newer normal value (the latest value of a marker wins).
  * Pure: `today` is passed in. Never imports game logic.
  */
+import { addDays as shiftDate } from '@/domain/training/schedule';
+
+/** Home blood-pressure readings older than this do not enter the average. */
+export const BP_WINDOW_DAYS = 14;
 
 export const HEALTH_MARKER_TYPES = ['hematocrit', 'blood-pressure', 'alt', 'ast', 'egfr', 'hba1c', 'ldl', 'hdl'] as const;
 export type HealthMarkerType = (typeof HEALTH_MARKER_TYPES)[number];
@@ -97,11 +101,17 @@ export function evaluateHealth(input: HealthInput): HealthEvaluation {
     else if (hct.value > 50) add('hematocrit', 'yellow');
   }
 
-  const bp = of('blood-pressure').slice(-3);
-  if (bp.length > 0) {
+  // Blood pressure: a crisis-level latest reading is red on its own; otherwise
+  // average up to three readings from the last BP_WINDOW_DAYS (latest alone if none).
+  const allBp = of('blood-pressure');
+  const lastBp = allBp.at(-1);
+  if (lastBp) {
+    const from = shiftDate(input.today, -BP_WINDOW_DAYS);
+    const recent = allBp.filter((x) => x.measuredOn >= from).slice(-3);
+    const bp = recent.length > 0 ? recent : [lastBp];
     const sys = bp.reduce((s, x) => s + x.value, 0) / bp.length;
     const dia = bp.reduce((s, x) => s + (x.secondary ?? 0), 0) / bp.length;
-    if (sys >= 180 || dia >= 120) add('blood-pressure', 'red');
+    if (lastBp.value >= 180 || (lastBp.secondary ?? 0) >= 120 || sys >= 180 || dia >= 120) add('blood-pressure', 'red');
     else if (sys >= 140 || dia >= 90) add('blood-pressure', 'yellow');
   }
 

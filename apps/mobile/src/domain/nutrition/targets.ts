@@ -16,6 +16,8 @@ export interface NutritionTargets {
 /** Below this the app never suggests or accepts a daily target. */
 export const KCAL_FLOOR = 1200;
 export const KCAL_CEILING = 6000;
+export const PROTEIN_MAX_G = 400;
+export const FAT_MAX_G = 400;
 export const WEIGHT_RANGE_KG = { min: 30, max: 300 } as const;
 
 /** Rounds half up despite binary float error (85 × 0.7 = 59.4999…). */
@@ -29,8 +31,8 @@ export function estimateTargets(weightKg: number, goal: NutritionGoal): Nutritio
   }
   const raw = Math.round((weightKg * 33 * FACTOR[goal]) / 10) * 10;
   const kcal = Math.min(KCAL_CEILING, Math.max(KCAL_FLOOR, raw));
-  const proteinG = roundHalfUp(weightKg * (goal === 'cut' ? 2.2 : 2.0));
-  const fatG = roundHalfUp(weightKg * (goal === 'cut' ? 0.7 : 0.8));
+  const proteinG = Math.min(PROTEIN_MAX_G, roundHalfUp(weightKg * (goal === 'cut' ? 2.2 : 2.0)));
+  const fatG = Math.min(FAT_MAX_G, roundHalfUp(weightKg * (goal === 'cut' ? 0.7 : 0.8)));
   const carbsG = Math.max(0, Math.floor((kcal - proteinG * 4 - fatG * 9) / 4));
   return { kcal, proteinG, carbsG, fatG };
 }
@@ -43,9 +45,9 @@ export function validateTargets(t: NutritionTargets): { ok: true; value: Nutriti
   if (!Number.isFinite(t.kcal)) return { ok: false, error: 'kcal' };
   if (t.kcal < KCAL_FLOOR) return { ok: false, error: 'kcal-floor' };
   if (!intIn(t.kcal, KCAL_FLOOR, KCAL_CEILING)) return { ok: false, error: 'kcal' };
-  if (!intIn(t.proteinG, 0, 400)) return { ok: false, error: 'protein' };
+  if (!intIn(t.proteinG, 0, PROTEIN_MAX_G)) return { ok: false, error: 'protein' };
   if (!intIn(t.carbsG, 0, 1000)) return { ok: false, error: 'carbs' };
-  if (!intIn(t.fatG, 0, 400)) return { ok: false, error: 'fat' };
+  if (!intIn(t.fatG, 0, FAT_MAX_G)) return { ok: false, error: 'fat' };
   const fromMacros = t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9;
   if (Math.abs(fromMacros - t.kcal) > t.kcal * 0.15) return { ok: false, error: 'macro-sum' };
   return { ok: true, value: { kcal: t.kcal, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG } };

@@ -605,7 +605,11 @@ function checkMeal(out: IssueList, v: unknown, path: string) {
   // Same rules as typing the meal in the app; stored values are already normalised.
   const res = validateMeal({ name: r.name as string, kcal: r.kcal as number | null, proteinG: r.proteinG as number | null, carbsG: r.carbsG as number | null, fatG: r.fatG as number | null });
   if (!res.ok) f.rule(false, res.error === 'name' || res.error === 'empty' ? 'name' : res.error === 'protein' ? 'proteinG' : res.error === 'carbs' ? 'carbsG' : res.error === 'fat' ? 'fatG' : 'kcal', 'geçerli bir öğün olmalı');
-  else f.rule(res.value.name === r.name, 'name', 'başında/sonunda boşluk olmamalı');
+  else {
+    f.rule(res.value.name === r.name, 'name', 'başında/sonunda boşluk olmamalı');
+    // Stored values are already rounded to 0.1 by the app; anything else was not written by it.
+    for (const k of nums) f.rule(res.value[k] === r[k], k, 'en fazla bir ondalık basamak olmalı');
+  }
 }
 
 const NUTRITION_GOALS = ['bulk', 'maintain', 'cut'] as const;
@@ -639,7 +643,8 @@ function checkCoach(out: IssueList, v: unknown) {
   );
   f.int('tierReached', 1, TIER_RULES.length);
   if (r.tierReachedOn !== null) f.date('tierReachedOn');
-  f.rule((r.tierReached === 1) === (r.tierReachedOn === null) || r.tierReached !== 1, 'tierReachedOn', 'K1 için tarih olmamalı');
+  // K1 is the start (no date); every higher tier was stored together with its date.
+  f.rule(r.tierReached === 1 ? r.tierReachedOn === null : r.tierReachedOn !== null, 'tierReachedOn', 'K1’de tarih olmaz, üst kademelerde tarih gerekir');
 }
 
 function checkSettings(out: IssueList, v: unknown) {

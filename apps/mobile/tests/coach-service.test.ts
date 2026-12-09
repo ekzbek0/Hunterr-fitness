@@ -80,6 +80,11 @@ describe.each(backends)('coach service ($name)', (backend) => {
   it('PPL needs 3 or 6 training days', async () => {
     ok(await service.confirmTrainingProfile(DRAFT_TRAINING_PROFILE));
     expect(await coach.proposePpl()).toMatchObject({ status: 'rejected', reason: 'invalid' });
+    // Three days: the A rotation only, accepted like the six-day plan.
+    ok(await service.confirmTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 2, 4] }));
+    const p = ok(await coach.proposePpl());
+    expect(p.program.days.map((d) => d.id)).toEqual(['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a']);
+    ok(await coach.acceptPpl({ baseVersionId: p.baseVersionId, program: p.program }));
   });
 
   it('health markers: add, validate, hard delete; red level pauses training in the briefing', async () => {

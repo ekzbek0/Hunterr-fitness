@@ -385,7 +385,11 @@ function HealthCard({ snap, busy, run, onMessage }: { snap: CoachSnapshot; busy:
       <Text style={T.label}>Yeni değer</Text>
       <View style={T.row}>
         {HEALTH_MARKER_TYPES.map((t) => (
-          <Chip key={t} label={MARKER_LABELS[t]} selected={type === t} onPress={() => setType(t)} />
+          <Chip key={t} label={MARKER_LABELS[t]} selected={type === t} onPress={() => {
+            setType(t);
+            setRefLow('');
+            setRefHigh('');
+          }} />
         ))}
       </View>
       <View style={T.row}>
@@ -426,6 +430,8 @@ function HealthCard({ snap, busy, run, onMessage }: { snap: CoachSnapshot; busy:
           if (r.status === 'ok') {
             setValue('');
             setSecondary('');
+            setRefLow('');
+            setRefHigh('');
             onMessage('Değer kaydedildi.');
           } else onMessage('Değer kaydedilemedi: sayı, tarih (bugün veya önce) ve tansiyonda iki değer gerekli.');
         }}

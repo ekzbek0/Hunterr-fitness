@@ -111,7 +111,8 @@ export function runCoach(input: CoachInput): CoachOutput {
     recommendation = 'train';
     guidance.push(`${input.plannedToday.title}: ${input.plannedToday.exerciseCount} hareket, planına göre.`);
   }
-  if (mesocycle && recommendation !== 'recovery' && recommendation !== 'rest-day') {
+  // A safety RIR floor replaces the week guidance so the screen never shows two different RIR targets.
+  if (mesocycle && recommendation !== 'recovery' && recommendation !== 'rest-day' && safety.rirFloor === null) {
     guidance.push(`Mezo döngü haftası ${mesocycle.week}/5: ${mesocycle.rirGuide}.`);
   }
   if (safety.checkinMissing) guidance.push('Önce günlük kontrolü yap: kontrol olmadan yük artışı açılmaz.');

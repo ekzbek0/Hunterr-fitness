@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AvciRepository } from '@/data/types';
-import { parseBackupText } from '@/domain/backup/format';
+import { backupChecksum, parseBackupText } from '@/domain/backup/format';
 import { AvciService } from '@/services/avci-service';
 import { BackupService } from '@/services/backup-service';
 import { CoachService } from '@/services/coach-service';
@@ -121,6 +121,14 @@ describe.each(backends)('nutrition service ($name)', (backend) => {
     expect(ok(await nutrition.load()).meals).toHaveLength(1);
     const bad = structuredClone(env.data);
     bad.meals[0].proteinG = -1;
-    expect(parseBackupText(JSON.stringify({ ...env, data: bad })).ok).toBe(false);
+    expect(parseBackupText(JSON.stringify({ ...env, checksum: backupChecksum(bad), data: bad })).ok).toBe(false);
+    const precise = structuredClone(env.data);
+    precise.meals[0].kcal = 650.123;
+    expect(parseBackupText(JSON.stringify({ ...env, checksum: backupChecksum(precise), data: precise })).ok).toBe(false);
+    // A v2 file must carry the meals table (no silent defaulting inside a version).
+    const missing = structuredClone(env.data);
+    delete missing.meals;
+    expect(parseBackupText(JSON.stringify({ ...env, checksum: backupChecksum(missing), data: missing })).ok).toBe(false);
+    expect(parseBackupText(JSON.stringify({ ...env, checksum: backupChecksum(env.data), data: env.data })).ok).toBe(true);
   });
 });
