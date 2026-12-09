@@ -52,3 +52,24 @@ export function validateTargets(t: NutritionTargets): { ok: true; value: Nutriti
   if (Math.abs(fromMacros - t.kcal) > t.kcal * 0.15) return { ok: false, error: 'macro-sum' };
   return { ok: true, value: { kcal: t.kcal, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG } };
 }
+
+/**
+ * A calorie target shown as a ±10 % range (rounded to 10 kcal, never below
+ * the floor): users of rigid exact targets report guilt and disengagement.
+ */
+export interface KcalRange {
+  low: number;
+  high: number;
+}
+
+export function targetRange(kcal: number): KcalRange {
+  const r10 = (v: number) => Math.round(v / 10 + 1e-9) * 10;
+  return { low: Math.max(KCAL_FLOOR, r10(kcal * 0.9)), high: r10(kcal * 1.1) };
+}
+
+/** Neutral day status; the UI never colours it as a failure. */
+export function kcalStatus(total: number, range: KcalRange): 'empty' | 'below' | 'in' | 'above' {
+  if (total <= 0) return 'empty';
+  if (total < range.low) return 'below';
+  return total > range.high ? 'above' : 'in';
+}

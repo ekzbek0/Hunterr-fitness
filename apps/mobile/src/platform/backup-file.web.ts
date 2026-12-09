@@ -10,7 +10,15 @@ export { BackupFileError, TEMP_LEFT_NOTICE, type PickResult, type SaveResult } f
 
 // The browser keeps no app-owned file copy: the download goes where the user's browser saves it.
 export async function saveBackupFile(fileName: string, json: string): Promise<SaveResult> {
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  return download(fileName, json, 'application/json');
+}
+
+export async function saveCsvFile(fileName: string, csv: string): Promise<SaveResult> {
+  return download(fileName, csv, 'text/csv;charset=utf-8');
+}
+
+function download(fileName: string, text: string, type: string): SaveResult {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;

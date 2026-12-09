@@ -16,6 +16,7 @@ import { ExerciseCharts } from '@/ui/progress/exercise-charts';
 import { MeasurementsSection } from '@/ui/progress/measurements-view';
 import { PhotoJournal } from '@/ui/progress/photos-view';
 import { RecordsSection, WeeklySetsSection } from '@/ui/progress/records-view';
+import { CsvExport } from '@/ui/progress/csv-export';
 import { WorkoutHistory } from '@/ui/progress/workout-history';
 import { C, S } from '@/ui/theme';
 
@@ -133,6 +134,7 @@ function Progress() {
       <WeeklySetsSection weeks={snap.weeklySets} />
       <ExerciseCharts series={snap.series} />
       <WorkoutHistory history={snap.history} />
+      <CsvExport history={snap.history} today={snap.today} />
       <MeasurementsSection
         today={snap.today}
         groups={snap.measurementGroups}

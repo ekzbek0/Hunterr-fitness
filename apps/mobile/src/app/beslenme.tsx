@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 
 import type { Meal } from '@/data/types';
 import type { MealError } from '@/domain/nutrition/meals';
-import { estimateTargets, type NutritionGoal, type NutritionTargets, type TargetError } from '@/domain/nutrition/targets';
+import { estimateTargets, kcalStatus, targetRange, type NutritionGoal, type NutritionTargets, type TargetError } from '@/domain/nutrition/targets';
 import { parseDecimal } from '@/domain/training/workout';
 import { NutritionService, RECENT_MEAL_DAYS, type NutritionSnapshot } from '@/services/nutrition-service';
 import { useAvci } from '@/ui/avci-context';
@@ -199,6 +199,23 @@ function Progress({ label, value, target, unit }: { label: string; value: number
   );
 }
 
+const KCAL_STATUS_TEXT = {
+  empty: 'Henüz öğün yok.',
+  below: 'Şimdilik aralığın altında; gün bitmedi.',
+  in: 'Aralıktasın.',
+  above: 'Bugün aralığın üstünde. Sorun değil: tek gün değil, haftalık ortalama önemli.',
+} as const;
+
+/** Calorie target as a range, neutral wording, never a warning colour. */
+function KcalRangeNote({ total, kcal }: { total: number; kcal: number }) {
+  const r = targetRange(kcal);
+  return (
+    <Text style={T.muted} testID="kcal-range">
+      Hedef aralığı {fmt(r.low)}–{fmt(r.high)} kcal. {KCAL_STATUS_TEXT[kcalStatus(total, r)]}
+    </Text>
+  );
+}
+
 function TodayCard({ snap }: { snap: NutritionSnapshot }) {
   const t = snap.targets;
   return (
@@ -213,6 +230,7 @@ function TodayCard({ snap }: { snap: NutritionSnapshot }) {
         <>
           <Progress label="Protein" value={snap.totals.proteinG} target={t.proteinG} unit="g" />
           <Progress label="Kalori" value={snap.totals.kcal} target={t.kcal} unit="kcal" />
+          <KcalRangeNote total={snap.totals.kcal} kcal={t.kcal} />
           <Text style={T.muted}>
             Karbonhidrat {fmt(snap.totals.carbsG)} / {t.carbsG} g · Yağ {fmt(snap.totals.fatG)} / {t.fatG} g
           </Text>

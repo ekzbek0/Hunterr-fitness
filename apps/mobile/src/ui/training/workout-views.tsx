@@ -3,11 +3,13 @@ import { AppState, Text, View } from 'react-native';
 
 import type { SetLog, WorkoutSession } from '@/data/types';
 import { exerciseSpeech } from '@/domain/speech/text';
-import { exerciseById } from '@/domain/training/catalog';
+import { exerciseById, type LoadConvention } from '@/domain/training/catalog';
+import { platesFor } from '@/domain/training/plates';
 import type { LoadTarget } from '@/domain/training/program';
 import { CLOCK_TOLERANCE_MS, formatRest, REST_PRESETS_S, restView, type RestTimer as RestTimerState } from '@/domain/training/rest';
 import { addDays } from '@/domain/training/schedule';
 import type { PlannedSession } from '@/domain/training/schedule';
+import { warmupRamp } from '@/domain/training/warmup';
 import { parseDecimal, type LoadUnit, type SetInput, type SetKind } from '@/domain/training/workout';
 import type { ActiveWorkout } from '@/services/avci-service';
 import { Button, Card, Chip, Field, T } from '@/ui/components';
@@ -99,15 +101,45 @@ function setText(s: SetLog): string {
   return `${s.reps} tekrar × ${load} · ${s.rir === null ? 'RIR girilmedi' : `RIR ${s.rir}`}`;
 }
 
+function workRef(logged: SetLog[], previous: SetLog[] | undefined): LoadTarget | null {
+  const w = [...logged].reverse().find((s) => s.kind === 'work') ?? [...(previous ?? [])].reverse().find((s) => s.kind === 'work');
+  return w ? { value: w.load, unit: w.unit } : null;
+}
+
+/** Plate calculator line for barbell lifts (information only). */
+function plateNote(barbell: boolean, load: number | null, unit: LoadUnit): string | null {
+  if (!barbell || load === null || Number.isNaN(load) || load <= 0) return null;
+  const r = platesFor(load, unit);
+  const bar = `${fmt(r.bar)} ${unit} bar`;
+  if (r.status === 'below-bar') return `Plaka: ${fmt(load)} ${unit}, standart bardan (${bar}) hafif.`;
+  const side = r.perSide.length ? `her tarafa ${r.perSide.map(fmt).join(' + ')}` : 'plaka yok, boş bar';
+  return r.status === 'ok'
+    ? `Plaka: ${side} (${bar}).`
+    : `Plaka: ${side} (${bar}); ${fmt(r.remainder)} ${unit} standart plakayla tamamlanmıyor.`;
+}
+
+/** Warm-up ramp suggestion from the planned target or the last work set. */
+function warmupNote(barbell: boolean, convention: LoadConvention, refs: (LoadTarget | null)[], unit: LoadUnit): string {
+  if (convention === 'band' || convention === 'bodyweight') return 'Isınma: hareketi hafif ve kontrollü 1-2 set tekrarla.';
+  const ref = refs.find((r) => r !== null && r.unit === unit)?.value ?? null;
+  if (ref === null) return 'Isınma önerisi için önce bir çalışma ağırlığı gerekir (plan hedefi ya da önceki çalışma seti).';
+  const steps = warmupRamp(ref, unit, { barbell });
+  if (steps.length === 0) return 'Bu ağırlık için ayrı bir ısınma basamağı gerekmiyor; hafif bir set yeterli.';
+  return `Isınma önerisi (${fmt(ref)} ${unit} için, isteğe bağlı): ${steps.map((s) => `${fmt(s.load)} × ${s.reps}`).join(' · ')}`;
+}
+
 function SetForm({
   exerciseId,
   last,
   target,
+  warmupFrom,
   disabled,
   onSave,
 }: {
   exerciseId: string;
   last: SetLog | undefined;
+  /** Latest work set (this workout, else the previous one): warm-up reference when there is no plan target. */
+  warmupFrom: LoadTarget | null;
   /** Accepted target load from the plan, used to pre-fill the first set only. */
   target: LoadTarget | null;
   disabled: boolean;
@@ -132,6 +164,8 @@ function SetForm({
   const [rir, setRir] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = exerciseName(exerciseId);
+  const barbell = !!ex && ex.equipment.includes('barbell') && ex.loadConvention === 'total';
+  const plates = plateNote(barbell, parseDecimal(load), unit);
 
   const save = async () => {
     const r = parseDecimal(reps);
@@ -160,6 +194,16 @@ function SetForm({
           </>
         )}
       </View>
+      {plates && (
+        <Text style={T.muted} testID="plate-calc">
+          {plates}
+        </Text>
+      )}
+      {ex && kind === 'warmup' && (
+        <Text style={T.muted} testID="warmup-ramp">
+          {warmupNote(barbell, ex.loadConvention, [target, warmupFrom], unit)}
+        </Text>
+      )}
       {ex && (
         <Text style={T.muted}>
           {band
@@ -375,7 +419,8 @@ export function WorkoutLogger({
                 <Button label="Sil" variant="secondary" disabled={busy} onPress={() => onDelete(s.id)} hint="Bu seti sil" />
               </View>
             ))}
-            <SetForm exerciseId={p.exerciseId} last={logged[logged.length - 1]} target={p.targetLoad ?? null} disabled={busy}
+            <SetForm exerciseId={p.exerciseId} last={logged[logged.length - 1]} target={p.targetLoad ?? null}
+              warmupFrom={workRef(logged, last)} disabled={busy}
               onSave={onLog} />
           </Card>
         );

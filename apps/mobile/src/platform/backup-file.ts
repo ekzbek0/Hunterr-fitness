@@ -36,6 +36,19 @@ function temp(file: File, unverifiedCopy = false): TempFile {
 }
 
 export function saveBackupFile(fileName: string, json: string): Promise<SaveResult> {
+  return saveShared(fileName, json, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'AVCI yedeğini kaydet' });
+}
+
+/** Workout history CSV: same share-sheet lifecycle as a backup, cache copy removed afterwards. */
+export function saveCsvFile(fileName: string, csv: string): Promise<SaveResult> {
+  return saveShared(fileName, csv, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Antrenman geçmişini kaydet' });
+}
+
+function saveShared(
+  fileName: string,
+  text: string,
+  options: { mimeType: string; UTI: string; dialogTitle: string },
+): Promise<SaveResult> {
   return saveThroughShare(
     {
       shareAvailable: () => Sharing.isAvailableAsync(),
@@ -52,10 +65,10 @@ export function saveBackupFile(fileName: string, json: string): Promise<SaveResu
           },
         };
       },
-      share: (uri) => Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'AVCI yedeğini kaydet' }),
+      share: (uri) => Sharing.shareAsync(uri, options),
     },
     fileName,
-    json,
+    text,
   );
 }
 
@@ -77,7 +90,7 @@ export function pickBackupFile(): Promise<PickResult | null> {
   );
 }
 
-const BACKUP_NAME = /^avci-yedek-.*\.json$/;
+const BACKUP_NAME = /^(avci-yedek-.*\.json|avci-antrenman-.*\.csv)$/;
 
 /**
  * Deletes leftover backup copies in the app cache: our own export files and
