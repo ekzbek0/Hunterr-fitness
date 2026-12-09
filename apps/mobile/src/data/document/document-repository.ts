@@ -5,11 +5,12 @@
  * single storage commit, so partial writes are impossible. Another tab that
  * committed meanwhile forces a retry against fresh data.
  */
-import { DEFAULT_SETTINGS } from '../types';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../types';
 import type {
   AppSettings,
   BackupData,
   Measurement,
+  HealthMarker,
   AvciRepository,
   DailyCheckin,
   EquipmentIncrement,
@@ -28,7 +29,7 @@ import type {
   WorkoutSession,
 } from '../types';
 
-export const DOCUMENT_SCHEMA_VERSION = 4;
+export const DOCUMENT_SCHEMA_VERSION = 5;
 
 export interface AvciDocument {
   schemaVersion: number;
@@ -51,6 +52,8 @@ export interface AvciDocument {
   // v4 (M3)
   measurements: Measurement[];
   settings: AppSettings;
+  // v5 (Koç)
+  healthMarkers: HealthMarker[];
 }
 
 export interface StoredDocument {
@@ -84,6 +87,7 @@ export function emptyDocument(): AvciDocument {
     increments: [],
     measurements: [],
     settings: structuredClone(DEFAULT_SETTINGS),
+    healthMarkers: [],
   };
 }
 
@@ -122,6 +126,12 @@ export function migrateDocument(input: AvciDocument): AvciDocument {
     doc.measurements = [];
     doc.settings = structuredClone(DEFAULT_SETTINGS);
     doc.schemaVersion = 4;
+  }
+  if (doc.schemaVersion === 4) {
+    // M3 -> Koç: additive. Health markers start empty; settings gain coach defaults.
+    doc.healthMarkers = [];
+    doc.settings = normalizeSettings(doc.settings);
+    doc.schemaVersion = 5;
   }
   return doc;
 }
@@ -271,13 +281,22 @@ function docTx(doc: AvciDocument): StoreTx {
       // Hard delete: a deleted measurement must not stay on the device or reach a backup.
       doc.measurements = doc.measurements.filter((x) => x.id !== id);
     },
-    getSettings: async () => clone({ ...DEFAULT_SETTINGS, ...doc.settings }),
+    listHealthMarkers: async () =>
+      clone([...doc.healthMarkers].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn) || b.recordedAt.localeCompare(a.recordedAt))),
+    insertHealthMarker: async (m) => {
+      if (doc.healthMarkers.some((x) => x.id === m.id)) throw new Error('UNIQUE constraint failed: health_marker.id');
+      doc.healthMarkers.push(clone(m));
+    },
+    deleteHealthMarker: async (id) => {
+      doc.healthMarkers = doc.healthMarkers.filter((x) => x.id !== id);
+    },
+    getSettings: async () => normalizeSettings(doc.settings),
     putSettings: async (v) => {
       doc.settings = clone(v);
     },
     dumpAll: async () => {
       const { schemaVersion: _v, ...rest } = clone(doc);
-      return rest as BackupData;
+      return { ...rest, settings: normalizeSettings(rest.settings) } as BackupData;
     },
     replaceAll: async (data) => {
       const next = clone(data);
@@ -305,6 +324,14 @@ function docTx(doc: AvciDocument): StoreTx {
       const r = doc.weeklyReviews.find((x) => x.weeklyCycleId === id);
       return r ? clone(r) : null;
     },
+    listWeeklyReviews: async (limit) =>
+      clone(
+        doc.weeklyReviews
+          .map((r, i) => ({ r, i }))
+          .sort((a, b) => b.r.completedAt.localeCompare(a.r.completedAt) || b.i - a.i)
+          .slice(0, limit)
+          .map((x) => x.r),
+      ),
     insertWeeklyReview: async (r) => {
       if (doc.weeklyReviews.some((x) => x.weeklyCycleId === r.weeklyCycleId)) return 'conflict';
       if (!doc.weeklyCycles.some((c) => c.id === r.weeklyCycleId)) throw new Error('FOREIGN KEY constraint failed: weekly_review');

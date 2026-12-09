@@ -23,6 +23,10 @@ export const HABIT_CATALOG: readonly HabitDefinition[] = [
   { key: 'meal-plan', title: 'Günün öğünlerini planla' },
   { key: 'water', title: 'Su içmeyi gün boyu takip et' },
   { key: 'screen-off', title: 'Uykudan önce 30 dakika ekransız' },
+  // Koç habits (same 15 XP slot; self-reported, no extra reward source).
+  { key: 'protein', title: 'Protein hedefini tuttur' },
+  { key: 'creatine', title: 'Kreatini al' },
+  { key: 'sleep7', title: 'En az 7 saat uyu' },
 ];
 
 export const DEFAULT_HABIT_KEYS: readonly [string, string] = ['walk10', 'mobility'];

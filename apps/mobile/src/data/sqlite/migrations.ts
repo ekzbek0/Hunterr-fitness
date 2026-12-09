@@ -190,6 +190,24 @@ export const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE TABLE app_setting (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
     `,
   },
+  {
+    // Koç: user-typed lab values / home blood pressure. Additive only; coach
+    // preferences live in the existing settings JSON (defaults filled on read).
+    version: 5,
+    sql: `
+      CREATE TABLE health_marker (
+        id TEXT PRIMARY KEY NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('hematocrit','blood-pressure','alt','ast','egfr','hba1c','ldl','hdl')),
+        value REAL NOT NULL CHECK (value > 0),
+        secondary REAL,
+        ref_low REAL,
+        ref_high REAL,
+        measured_on TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+      );
+      CREATE INDEX health_marker_type_date ON health_marker(type, measured_on);
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -169,8 +169,11 @@ function Training() {
   }
 
   // 2) Accept a generated program (first time, after a profile change, or on request).
-  if (mode === 'proposal' || !snap.plan) {
-    if (!proposal) {
+  // A proposal computed against another plan version (e.g. the Koç PPL plan was accepted
+  // meanwhile) is not shown: accepting it would be refused as plan-changed anyway.
+  const proposalStale = proposal !== null && proposal.baseVersionId !== (snap.plan?.id ?? null);
+  if ((mode === 'proposal' && !proposalStale) || !snap.plan) {
+    if (!proposal || proposalStale) {
       return (
         <Screen title="Program">
           {messageView}

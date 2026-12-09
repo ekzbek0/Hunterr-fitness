@@ -12,6 +12,7 @@ export interface BackupCounts {
   /** Visible measurements; deletion tombstones are counted separately. */
   measurements: number;
   deletedMeasurements: number;
+  healthMarkers: number;
   ledger: number;
 }
 
@@ -43,6 +44,7 @@ export function summarizeBackup(data: BackupData): BackupSummary {
       proposals: data.proposals.length,
       measurements: visible.length,
       deletedMeasurements: data.measurements.length - visible.length,
+      healthMarkers: data.healthMarkers.length,
       ledger: data.ledger.length,
     },
     totalXp: data.ledger.filter((e) => e.profileId === profileId).reduce((s, e) => s + e.awardedXp, 0),
@@ -61,5 +63,6 @@ export const COUNT_LABELS: readonly [keyof BackupCounts, string][] = [
   ['weeklyReviews', 'Haftalık değerlendirmeler'],
   ['proposals', 'Yük önerileri'],
   ['measurements', 'Ölçümler'],
+  ['healthMarkers', 'Sağlık değerleri'],
   ['ledger', 'XP kayıtları'],
 ];

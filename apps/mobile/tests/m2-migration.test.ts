@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { IDBFactory } from 'fake-indexeddb';
+import { DEFAULT_SETTINGS } from '@/data/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createDocumentRepository, DOCUMENT_SCHEMA_VERSION, type AvciDocument } from '@/data/document/document-repository';
@@ -82,7 +83,7 @@ describe('SQLite v2 (M1) -> v3 (M2)', () => {
     // M3 (migration 4): new rest columns default safely, new tables start empty, settings default.
     expect(await repo.transaction((tx) => tx.getSession(SES))).toMatchObject({ restLastSeenAt: null, restUncertain: false });
     expect(await repo.transaction((tx) => tx.listMeasurements())).toEqual([]);
-    expect(await repo.transaction((tx) => tx.getSettings())).toEqual({ speechEnabled: true, reminders: { enabled: false, times: [] } });
+    expect(await repo.transaction((tx) => tx.getSettings())).toEqual(DEFAULT_SETTINGS);
     expect((await service.loadToday()).progress.totalXp).toBe(70);
     const review = await service.loadWeeklyReview();
     if (review.status !== 'ok') throw new Error(review.reason);
@@ -175,6 +176,7 @@ describe('IndexedDB document v2 (M1) -> v3 (M2)', () => {
     expect(stored!.doc.sessions[0]).toMatchObject({ restStartedAt: null, restDurationS: null, restUncertain: false });
     expect(stored!.doc.weeklyCycles).toHaveLength(1);
     expect(stored!.doc.measurements).toEqual([]);
-    expect(stored!.doc.settings).toEqual({ speechEnabled: true, reminders: { enabled: false, times: [] } });
+    expect(stored!.doc.settings).toEqual(DEFAULT_SETTINGS);
+    expect(stored!.doc.healthMarkers).toEqual([]);
   });
 });

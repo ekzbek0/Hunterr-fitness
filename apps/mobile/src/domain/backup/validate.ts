@@ -10,6 +10,9 @@
  * Errors carry a Turkish message; only the first MAX_REPORTED_ISSUES are kept.
  */
 import type { BackupData, MeasurementType, MeasurementUnit } from '@/data/types';
+import { HEALTH_MARKER_TYPES, validateHealthMarker } from '@/domain/coach/health';
+import { SUPPLEMENTS } from '@/domain/coach/supplements';
+import { TIER_RULES } from '@/domain/coach/tier';
 import { awardedXp, isMultiplierHalves, XP } from '@/domain/game/economy';
 import { SLOT_KEYS, validateHabitKeys } from '@/domain/game/quests';
 import { isValidTimeZone } from '@/domain/game/task-day';
@@ -175,7 +178,7 @@ function record(out: IssueList, v: unknown, path: string, keys: readonly string[
 
 const KEYS = {
   data: ['profile', 'taskDays', 'slots', 'checkins', 'ledger', 'trainingProfile', 'plans', 'moves', 'sessions', 'sets',
-    'weeklyCycles', 'weeklyReviews', 'proposals', 'increments', 'measurements', 'settings'],
+    'weeklyCycles', 'weeklyReviews', 'proposals', 'increments', 'measurements', 'healthMarkers', 'settings'],
   profile: ['id', 'timezone', 'multiplierHalves', 'habitKeys', 'createdAt', 'confirmedAt'],
   taskDay: ['id', 'sequence', 'localDate', 'timezone', 'openedAt', 'closedAt', 'multiplierHalves', 'lastSeenAt'],
   slot: ['taskDayId', 'slotKey', 'kind', 'title', 'baseXp', 'status', 'resolution', 'completedAt', 'version', 'workoutSessionId'],
@@ -198,8 +201,10 @@ const KEYS = {
   increment: ['key', 'unit', 'value'],
   equipmentIncrement: ['key', 'unit', 'value', 'confirmedAt'],
   measurement: ['id', 'type', 'value', 'unit', 'measuredOn', 'recordedAt', 'deletedAt'],
-  settings: ['speechEnabled', 'reminders'],
+  settings: ['speechEnabled', 'reminders', 'coach'],
   reminders: ['enabled', 'times'],
+  coach: ['pplStartedOn', 'declaredUse', 'nextLabDue', 'supplements', 'tierReached', 'tierReachedOn'],
+  healthMarker: ['id', 'type', 'value', 'secondary', 'refLow', 'refHigh', 'measuredOn', 'recordedAt'],
 } as const;
 
 const SLOT_KINDS = ['checkin', 'core', 'habit'] as const;
@@ -564,10 +569,50 @@ function checkMeasurement(out: IssueList, v: unknown, path: string) {
   }
 }
 
+function checkHealthMarker(out: IssueList, v: unknown, path: string) {
+  const f = record(out, v, path, KEYS.healthMarker);
+  if (!f) return;
+  const r = f.rec;
+  f.id('id');
+  f.iso('recordedAt');
+  if (!f.oneOf('type', HEALTH_MARKER_TYPES)) return;
+  const nums = ['value', 'secondary', 'refLow', 'refHigh'] as const;
+  if (!f.rule(typeof r.value === 'number' && nums.slice(1).every((k) => r[k] === null || typeof r[k] === 'number'), 'value', 'sayı olmalı')) return;
+  if (!f.date('measuredOn')) return;
+  // Same rules as typing the value in the app (the clock check is separate).
+  const res = validateHealthMarker(
+    { type: r.type as string, value: r.value as number, secondary: r.secondary as number | null, refLow: r.refLow as number | null,
+      refHigh: r.refHigh as number | null, measuredOn: r.measuredOn as string },
+    '9999-12-31',
+  );
+  if (!res.ok) f.rule(false, res.error === 'reference' ? 'refHigh' : res.error === 'secondary' ? 'secondary' : 'value', 'geçerli bir sağlık değeri olmalı');
+}
+
+const DECLARED_USE = ['none', 'declared', 'prefer-not-to-say'] as const;
+
+function checkCoach(out: IssueList, v: unknown) {
+  const f = record(out, v, 'settings.coach', KEYS.coach);
+  if (!f) return;
+  const r = f.rec;
+  if (r.pplStartedOn !== null) f.date('pplStartedOn');
+  f.oneOf('declaredUse', DECLARED_USE);
+  if (r.nextLabDue !== null) f.date('nextLabDue');
+  const ids = SUPPLEMENTS.map((x) => x.id as string);
+  f.rule(
+    Array.isArray(r.supplements) && r.supplements.every((x) => typeof x === 'string' && ids.includes(x)) && new Set(r.supplements).size === r.supplements.length,
+    'supplements',
+    'yalnız listedeki yasal takviyeler, her biri bir kez',
+  );
+  f.int('tierReached', 1, TIER_RULES.length);
+  if (r.tierReachedOn !== null) f.date('tierReachedOn');
+  f.rule((r.tierReached === 1) === (r.tierReachedOn === null) || r.tierReached !== 1, 'tierReachedOn', 'K1 için tarih olmamalı');
+}
+
 function checkSettings(out: IssueList, v: unknown) {
   const f = record(out, v, 'settings', KEYS.settings);
   if (!f) return;
   f.bool('speechEnabled');
+  checkCoach(out, f.rec.coach);
   const rem = record(out, f.rec.reminders, 'settings.reminders', KEYS.reminders);
   if (!rem) return;
   rem.bool('enabled');
@@ -623,6 +668,7 @@ function checkIntegrity(out: IssueList, d: BackupData) {
   unique(out, d.proposals, 'proposals', (x) => `${x.weeklyCycleId}|${x.exerciseId}|${x.evidenceKey}`, 'öneri (hafta + hareket + kanıt)');
   unique(out, d.increments, 'increments', (x) => `${x.key}|${x.unit}`, 'ekipman artışı');
   unique(out, d.measurements, 'measurements', (x) => x.id, 'kimlik');
+  unique(out, d.healthMarkers, 'healthMarkers', (x) => x.id, 'kimlik');
   const active = d.sessions.filter((s) => s.status === 'in-progress');
   if (active.length > 1) out.add('duplicate', 'sessions', 'sessions: aynı anda en fazla bir antrenman sürebilir.');
   unique(
@@ -828,6 +874,7 @@ export function validateBackupData(input: unknown): DataValidation {
   table(out, data, 'proposals', checkProposal);
   table(out, data, 'increments', checkIncrement);
   table(out, data, 'measurements', checkMeasurement);
+  table(out, data, 'healthMarkers', checkHealthMarker);
   checkSettings(out, data.settings);
   if (out.total > 0) return { ok: false, errors: out.issues, totalErrors: out.total };
 

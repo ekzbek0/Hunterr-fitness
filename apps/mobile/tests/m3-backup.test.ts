@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { AvciRepository, BackupData, StoreTx } from '@/data/types';
+import { DEFAULT_SETTINGS, type AvciRepository, type BackupData, type StoreTx } from '@/data/types';
 import { canonicalJson } from '@/domain/backup/canonical-json';
 import { checkBackupClock } from '@/domain/backup/clock';
 import { backupChecksum, BACKUP_VERSION } from '@/domain/backup/format';
@@ -53,7 +53,7 @@ async function seed(repo: AvciRepository, clock: FakeClock) {
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', type: 'waist', value: 80, unit: 'cm', measuredOn: '2026-11-09',
       recordedAt: clock.now().toISOString(), deletedAt: null,
     });
-    await tx.putSettings({ speechEnabled: false, reminders: { enabled: true, times: ['07:30'] } });
+    await tx.putSettings({ ...DEFAULT_SETTINGS, speechEnabled: false, reminders: { enabled: true, times: ['07:30'] } });
   });
   return service;
 }
@@ -198,7 +198,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
     await seed(repo, clock);
     const { json } = await backup.exportBackup();
     // Different current data than the file, so an accidental write would be visible.
-    await repo.transaction((tx) => tx.putSettings({ speechEnabled: true, reminders: { enabled: false, times: [] } }));
+    await repo.transaction((tx) => tx.putSettings({ ...DEFAULT_SETTINGS, speechEnabled: true, reminders: { enabled: false, times: [] } }));
     const before = norm(await dump(repo));
     const env = JSON.parse(json);
     const bad: Record<string, string> = {
@@ -315,7 +315,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
   it('REGRESSION: quests and XP must agree in both directions; inconsistent files are rejected, nothing is repaired', async () => {
     const service = await seed(repo, clock);
     const { json } = await backup.exportBackup();
-    await repo.transaction((tx) => tx.putSettings({ speechEnabled: true, reminders: { enabled: false, times: [] } }));
+    await repo.transaction((tx) => tx.putSettings({ ...DEFAULT_SETTINGS, speechEnabled: true, reminders: { enabled: false, times: [] } }));
     const before = norm(await dump(repo));
     const OTHER_DAY = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     const cases: Record<string, (d: BackupData) => void> = {
@@ -371,7 +371,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
   it('REGRESSION: unchanged counts and XP cannot hide altered restore contents', async () => {
     await seed(repo, clock);
     const { json } = await backup.exportBackup();
-    await repo.transaction((tx) => tx.putSettings({ speechEnabled: true, reminders: { enabled: false, times: [] } }));
+    await repo.transaction((tx) => tx.putSettings({ ...DEFAULT_SETTINGS, speechEnabled: true, reminders: { enabled: false, times: [] } }));
     const before = norm(await dump(repo));
     const mutations: ((d: BackupData) => void)[] = [
       (d) => { d.sets[0].load += 1; },
@@ -404,7 +404,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
         ...tx,
         replaceAll: async (data) => {
           await tx.replaceAll(data);
-          await tx.putSettings({ speechEnabled: false, reminders: { enabled: true, times: ['07:30'] } });
+          await tx.putSettings({ ...DEFAULT_SETTINGS, speechEnabled: false, reminders: { enabled: true, times: ['07:30'] } });
         },
       })),
     };
@@ -435,7 +435,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
   it('a failure while writing rolls the whole restore back', async () => {
     await seed(repo, clock);
     const { json } = await backup.exportBackup();
-    await repo.transaction((tx) => tx.putSettings({ speechEnabled: true, reminders: { enabled: false, times: [] } }));
+    await repo.transaction((tx) => tx.putSettings({ ...DEFAULT_SETTINGS, speechEnabled: true, reminders: { enabled: false, times: [] } }));
     const before = norm(await dump(repo));
     const failing: AvciRepository = {
       kind: repo.kind,
@@ -475,7 +475,7 @@ describe.each(backends)('backup service ($name)', (backend) => {
     expect(empty.profile).toBeNull();
     expect(empty.trainingProfile).toBeNull();
     for (const [k, v] of Object.entries(empty)) if (Array.isArray(v)) expect(v, k).toEqual([]);
-    expect(empty.settings).toEqual({ speechEnabled: true, reminders: { enabled: false, times: [] } });
+    expect(empty.settings).toEqual(DEFAULT_SETTINGS);
     // Reopen: still empty (no automatic restore), and the app starts from onboarding.
     await repo.close();
     repo = await backend.open();

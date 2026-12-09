@@ -316,7 +316,7 @@ export function ProgramEditor({
                   <Chip key={a.id} label={a.name} selected={false}
                     onPress={() => {
                       const ex = exerciseById(a.id)!;
-                      const iso = ['triceps', 'biceps', 'lateral-raise', 'calves', 'core'].includes(ex.pattern);
+                      const iso = ['triceps', 'biceps', 'lateral-raise', 'calves', 'core', 'chest-fly', 'rear-delt', 'knee-extension', 'knee-flexion'].includes(ex.pattern);
                       edit((p) => void p.days.find((x) => x.id === d.id)!.exercises.push({
                         exerciseId: a.id, sets: 2, repMin: iso ? 10 : 8, repMax: iso ? 15 : 12, targetRir: 2, targetLoad: null,
                       }));

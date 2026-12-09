@@ -81,6 +81,7 @@ export function emptyBackupData(): BackupData {
     proposals: [],
     increments: [],
     measurements: [],
+    healthMarkers: [],
     settings: structuredClone(DEFAULT_SETTINGS),
   };
 }

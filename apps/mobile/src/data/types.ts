@@ -1,3 +1,5 @@
+import type { DeclaredUse, HealthMarker } from '@/domain/coach/health';
+import type { SupplementId } from '@/domain/coach/supplements';
 import type { MultiplierHalves } from '@/domain/game/economy';
 import type { CoreResolution, SlotKind } from '@/domain/game/quests';
 import type { IncrementKey, LoadConvention } from '@/domain/training/catalog';
@@ -8,7 +10,7 @@ import type { TriState } from '@/domain/training/readiness';
 import type { ScheduleMove } from '@/domain/training/schedule';
 import type { LoadUnit, SetKind } from '@/domain/training/workout';
 
-export type { ScheduleMove };
+export type { HealthMarker, ScheduleMove };
 
 export interface Profile {
   id: string;
@@ -204,13 +206,54 @@ export interface Measurement {
   deletedAt: string | null;
 }
 
+/** Koç (rules-only coach) preferences and its monotonic training tier. */
+export interface CoachSettings {
+  /** Local date the coach PPL plan was accepted (mesocycle start); null = no coach plan. */
+  pplStartedOn: string | null;
+  /** Optional hormone/PED use declaration; never required. Enables risk cards + lab calendar. */
+  declaredUse: DeclaredUse;
+  /** Next lab date the user's doctor set. */
+  nextLabDue: string | null;
+  /** Legal supplements the user chose to track (evidence table ids). */
+  supplements: SupplementId[];
+  /** Highest Antrenman Kademesi reached (1..6). Never goes down. */
+  tierReached: number;
+  tierReachedOn: string | null;
+}
+
+export const DEFAULT_COACH: CoachSettings = {
+  pplStartedOn: null,
+  declaredUse: 'none',
+  nextLabDue: null,
+  supplements: [],
+  tierReached: 1,
+  tierReachedOn: null,
+};
+
 /** M3: local preferences. Reminders and speech are off until the user turns them on. */
 export interface AppSettings {
   speechEnabled: boolean;
   reminders: { enabled: boolean; times: string[] };
+  coach: CoachSettings;
 }
 
-export const DEFAULT_SETTINGS: AppSettings = { speechEnabled: true, reminders: { enabled: false, times: [] } };
+export const DEFAULT_SETTINGS: AppSettings = {
+  speechEnabled: true,
+  reminders: { enabled: false, times: [] },
+  coach: DEFAULT_COACH,
+};
+
+/**
+ * Fills settings keys added after a record was written (older rows/documents
+ * lack them) with their defaults. Always returns fresh objects: defaults are
+ * never shared by reference.
+ */
+export function normalizeSettings(raw: Partial<AppSettings> | null | undefined): AppSettings {
+  const d = structuredClone(DEFAULT_SETTINGS);
+  if (!raw) return d;
+  const r = structuredClone(raw);
+  return { ...d, ...r, coach: { ...d.coach, ...(r.coach ?? {}) } };
+}
 
 /** Every persisted record, as exported/restored by the backup feature. */
 export interface BackupData {
@@ -229,6 +272,8 @@ export interface BackupData {
   proposals: ProgressionProposal[];
   increments: EquipmentIncrement[];
   measurements: Measurement[];
+  /** Koç: lab values / home blood pressure typed by the user. */
+  healthMarkers: HealthMarker[];
   settings: AppSettings;
 }
 
@@ -282,6 +327,10 @@ export interface StoreTx {
   insertMeasurement(m: Measurement): Promise<void>;
   /** Removes a measurement for good (no tombstone: the value must not linger or be exported). */
   deleteMeasurement(id: string): Promise<void>;
+  listHealthMarkers(): Promise<HealthMarker[]>;
+  insertHealthMarker(m: HealthMarker): Promise<void>;
+  /** Hard delete, like measurements. */
+  deleteHealthMarker(id: string): Promise<void>;
   getSettings(): Promise<AppSettings>;
   putSettings(s: AppSettings): Promise<void>;
 
@@ -304,6 +353,8 @@ export interface StoreTx {
   insertWeeklyCycle(c: WeeklyCycle): Promise<void>;
   closeWeeklyCycle(id: string, closedAt: string): Promise<void>;
   getWeeklyReview(weeklyCycleId: string): Promise<WeeklyReview | null>;
+  /** Completed reviews, newest first (Koç adherence). */
+  listWeeklyReviews(limit: number): Promise<WeeklyReview[]>;
   /** Inserts unless the cycle already has a review. Never overwrites. */
   insertWeeklyReview(r: WeeklyReview): Promise<'inserted' | 'conflict'>;
 

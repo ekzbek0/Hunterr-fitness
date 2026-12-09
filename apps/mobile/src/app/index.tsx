@@ -128,6 +128,8 @@ function Today() {
         }
       />
 
+      <CoachLink />
+
       <Card>
         <Text style={T.h3}>Yan görevler</Text>
         {[SLOT_KEYS.habit1, SLOT_KEYS.habit2].map((key) => {
@@ -159,6 +161,19 @@ function Today() {
         Kaçırılan günler borç veya ceza üretmez. Kayıtların bu cihazda saklanır ({snapshot.storageKind}).
       </Text>
     </Screen>
+  );
+}
+
+function CoachLink() {
+  const router = useRouter();
+  return (
+    <Card accent={C.violet}>
+      <Text style={T.h3}>Koç</Text>
+      <Text style={T.muted}>
+        Günün brifingi, İtiş-Çekiş-Bacak planı, antrenman kademesi, yasal takviyeler ve sağlık izlemi. Çevrimdışı ve kural tabanlı.
+      </Text>
+      <Button label="Koç’u aç" variant="secondary" testID="open-coach" onPress={() => router.push('/koc')} />
+    </Card>
   );
 }
 

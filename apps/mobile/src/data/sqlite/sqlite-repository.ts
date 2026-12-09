@@ -5,7 +5,7 @@ import type { Program } from '@/domain/training/program';
 import type { TriState } from '@/domain/training/readiness';
 import type { LoadUnit, SetKind } from '@/domain/training/workout';
 
-import { DEFAULT_SETTINGS } from '../types';
+import { normalizeSettings } from '../types';
 import type {
   AvciRepository,
   DailyCheckin,
@@ -20,6 +20,7 @@ import type {
   AppSettings,
   BackupData,
   Measurement,
+  HealthMarker,
   SetLog,
   WeeklyCycle,
   WeeklyReview,
@@ -37,6 +38,17 @@ const str = (v: unknown) => v as string;
 const num = (v: unknown) => Number(v);
 const optStr = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
+const optNum = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const toHealthMarker = (r: Row): HealthMarker => ({
+  id: str(r.id),
+  type: str(r.type) as HealthMarker['type'],
+  value: num(r.value),
+  secondary: optNum(r.secondary),
+  refLow: optNum(r.ref_low),
+  refHigh: optNum(r.ref_high),
+  measuredOn: str(r.measured_on),
+  recordedAt: str(r.recorded_at),
+});
 const toProfile = (r: Row): Profile => ({
   id: str(r.id),
   timezone: str(r.timezone),
@@ -387,9 +399,22 @@ function sqlTx(d: SqlDriver): StoreTx {
       // Hard delete: a deleted measurement must not stay on the device or reach a backup.
       await d.run('DELETE FROM measurement WHERE id = ?', [id]);
     },
+    async listHealthMarkers() {
+      const rows = await d.all<Row>('SELECT * FROM health_marker ORDER BY measured_on DESC, recorded_at DESC');
+      return rows.map(toHealthMarker);
+    },
+    async insertHealthMarker(m) {
+      await d.run(
+        'INSERT INTO health_marker (id, type, value, secondary, ref_low, ref_high, measured_on, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [m.id, m.type, m.value, m.secondary, m.refLow, m.refHigh, m.measuredOn, m.recordedAt],
+      );
+    },
+    async deleteHealthMarker(id) {
+      await d.run('DELETE FROM health_marker WHERE id = ?', [id]);
+    },
     async getSettings() {
       const r = await d.first<Row>("SELECT value FROM app_setting WHERE key = 'settings'");
-      return r ? ({ ...DEFAULT_SETTINGS, ...(JSON.parse(str(r.value)) as AppSettings) }) : structuredClone(DEFAULT_SETTINGS);
+      return normalizeSettings(r ? (JSON.parse(str(r.value)) as AppSettings) : null);
     },
     async putSettings(v) {
       await d.run(
@@ -418,16 +443,15 @@ function sqlTx(d: SqlDriver): StoreTx {
         proposals: await all('SELECT * FROM progression_proposal ORDER BY rowid', toProposal),
         increments: await all('SELECT * FROM equipment_increment ORDER BY rowid', toIncrement),
         measurements: await all('SELECT * FROM measurement ORDER BY rowid', toMeasurement),
-        settings: settingsRow
-          ? { ...DEFAULT_SETTINGS, ...(JSON.parse(str(settingsRow.value)) as AppSettings) }
-          : structuredClone(DEFAULT_SETTINGS),
+        healthMarkers: await all('SELECT * FROM health_marker ORDER BY rowid', toHealthMarker),
+        settings: normalizeSettings(settingsRow ? (JSON.parse(str(settingsRow.value)) as AppSettings) : null),
       };
     },
     async replaceAll(data) {
       // Children first (foreign keys), all inside the caller's transaction.
       for (const t of ['set_log', 'progression_proposal', 'weekly_review', 'workout_session', 'schedule_move', 'quest_slot',
         'daily_checkin', 'xp_ledger', 'plan_version', 'training_profile', 'weekly_cycle', 'equipment_increment',
-        'measurement', 'app_setting', 'task_day', 'profile']) {
+        'measurement', 'health_marker', 'app_setting', 'task_day', 'profile']) {
         await d.run(`DELETE FROM ${t}`);
       }
       const self = sqlTx(d);
@@ -446,6 +470,7 @@ function sqlTx(d: SqlDriver): StoreTx {
       for (const x of data.proposals) await self.insertProposal(x);
       for (const x of data.increments) await self.putIncrement(x);
       for (const x of data.measurements) await self.insertMeasurement(x);
+      for (const x of data.healthMarkers) await self.insertHealthMarker(x);
       for (const x of data.ledger) {
         if ((await self.insertLedger(x)) === 'conflict') throw new Error('UNIQUE constraint failed: xp_ledger');
       }
@@ -473,6 +498,10 @@ function sqlTx(d: SqlDriver): StoreTx {
     async getWeeklyReview(id) {
       const r = await d.first<Row>('SELECT * FROM weekly_review WHERE weekly_cycle_id = ?', [id]);
       return r ? toReview(r) : null;
+    },
+    async listWeeklyReviews(limit) {
+      const rows = await d.all<Row>('SELECT * FROM weekly_review ORDER BY completed_at DESC, rowid DESC LIMIT ?', [limit]);
+      return rows.map(toReview);
     },
     async insertWeeklyReview(w) {
       const res = await d.run(

@@ -128,6 +128,8 @@ export const TRAINING_REJECT_LABELS: Record<TrainingRejectReason, string> = {
   'week-changed': 'Hafta değişti; değerlendirmeyi yeniden aç.',
   'readiness-blocked':
     'Bugünkü kontrol eksik veya yük artışını engelliyor (ağrı, hastalık, uyku, yorgunluk). Öneri bekliyor; plan değişmedi.',
+  'health-blocked':
+    'Sağlık göstergelerin sarı veya kırmızı: yük artışı donduruldu. Öneri bekliyor; plan değişmedi. Koç ekranından değerlere bak.',
   'schedule-conflict': 'Bu değişiklik bu haftada aynı güne iki antrenman koyuyor. Hiçbir şey kaydedilmedi.',
   'unknown-proposal': 'Öneri bulunamadı.',
   'proposal-decided': 'Bu öneri için zaten karar verildi.',

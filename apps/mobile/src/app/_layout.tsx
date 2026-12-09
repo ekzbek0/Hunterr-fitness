@@ -31,6 +31,8 @@ export default function RootLayout() {
                 <TabTrigger name="ayarlar" href="/ayarlar" asChild>
                   <TabButton>Ayarlar</TabButton>
                 </TabTrigger>
+                {/* Koç is opened from Bugün/Antrenman; registered here without a sixth visible tab (five fit at 320 pt). */}
+                <TabTrigger name="koc" href="/koc" style={{ display: 'none' }} />
               </BottomBar>
             </TabList>
           </Tabs>

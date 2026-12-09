@@ -32,6 +32,8 @@ import {
   type LevelProgress,
   type MultiplierHalves,
 } from '@/domain/game/economy';
+import { evaluateHealth } from '@/domain/coach/health';
+import { generatePplProgram, type PplSubstitution } from '@/domain/coach/ppl';
 import { buildDaySlots, DEFAULT_HABIT_KEYS, SLOT_KEYS, validateHabitKeys, type CoreResolution } from '@/domain/game/quests';
 import { decideTaskDay, isValidTimeZone } from '@/domain/game/task-day';
 import { cycleWeekEnd, decideWeeklyCycle, WEEKLY_REVIEW_SLOT } from '@/domain/game/weekly-cycle';
@@ -154,6 +156,8 @@ export type TrainingRejectReason =
   | 'technique-unconfirmed'
   /** Today's check-in is missing or blocks load increases; the proposal stays pending. */
   | 'readiness-blocked'
+  /** Koç: a yellow/red health marker freezes load increases; the proposal stays pending. */
+  | 'health-blocked'
   | MoveError;
 
 export type TrainingResult<T> =
@@ -176,6 +180,8 @@ export interface WeeklyReviewSnapshot {
   checkinToday: boolean;
   /** Today's readiness (missing/blocking check-in) prevents accepting any increase. */
   readinessBlocked: boolean;
+  /** Koç: yellow/red health markers freeze every load increase (numbers hidden like readiness). */
+  healthBlocked: boolean;
   /** Non-actionable outcomes with reasons (hold / rebaseline), one per exercise. */
   decisions: ProgressionDecision[];
   /** Proposals of this cycle (pending, accepted, declined, stale), newest first. */
@@ -457,6 +463,39 @@ export class AvciService {
     });
   }
 
+  /** Koç: the PPL A/B plan generated from the confirmed facts, with diff, substitutions and conflicts. */
+  async proposeCoachPpl(): Promise<
+    TrainingResult<{
+      program: Program;
+      changes: ProgramChange[];
+      baseVersionId: string | null;
+      substitutions: PplSubstitution[];
+      conflicts: ScheduleConflict[];
+    }>
+  > {
+    return this.repo.transaction(async (tx) => {
+      const tp = await tx.getTrainingProfile();
+      if (!tp) return { status: 'rejected', reason: 'no-training-profile' };
+      let gen;
+      try {
+        gen = generatePplProgram(tp);
+      } catch (e) {
+        return { status: 'rejected', reason: 'invalid', detail: e instanceof ProgramError ? e.code : undefined };
+      }
+      const current = await tx.getLatestPlan();
+      return {
+        status: 'ok',
+        value: {
+          program: gen.program,
+          changes: current ? diffPrograms(current.program, gen.program) : [],
+          baseVersionId: current?.id ?? null,
+          substitutions: gen.substitutions,
+          conflicts: await this.conflictsFor(tx, gen.program),
+        },
+      };
+    });
+  }
+
   /**
    * Accepts a previewed program as a new immutable plan version. `baseVersionId`
    * must still be the latest plan (no silent last-writer-wins). Plan changes
@@ -467,7 +506,46 @@ export class AvciService {
     program: Program;
     source: PlanVersion['source'];
   }): Promise<TrainingResult<{ plan: PlanVersion; changes: ProgramChange[] }>> {
+    return this.repo.transaction((tx) => this.acceptProgramInTx(tx, input));
+  }
+
+  /**
+   * Koç: accepts the coach's PPL plan exactly as generated from the confirmed
+   * facts (an edited program is refused under this label; edits go through the
+   * normal program editor). Same checks as acceptProgram; the mesocycle start
+   * date is stored in the same transaction.
+   */
+  async acceptCoachPpl(input: { baseVersionId: string | null; program: Program }): Promise<
+    TrainingResult<{ plan: PlanVersion; changes: ProgramChange[] }>
+  > {
     return this.repo.transaction(async (tx) => {
+      const profile = await tx.getProfile();
+      if (!profile) return { status: 'rejected', reason: 'no-profile' };
+      const tp = await tx.getTrainingProfile();
+      if (!tp) return { status: 'rejected', reason: 'no-training-profile' };
+      let expected: Program;
+      let given: Program;
+      try {
+        expected = validateProgram(generatePplProgram(tp).program, tp);
+        given = validateProgram(input.program, tp);
+      } catch (e) {
+        return { status: 'rejected', reason: 'invalid', detail: e instanceof ProgramError ? e.code : undefined };
+      }
+      if (JSON.stringify(expected) !== JSON.stringify(given)) return { status: 'rejected', reason: 'invalid', detail: 'not-coach-ppl' };
+      const res = await this.acceptProgramInTx(tx, { baseVersionId: input.baseVersionId, program: given, source: 'generated' });
+      if (res.status !== 'ok') return res;
+      const { day } = await this.ensureToday(tx, profile);
+      const settings = await tx.getSettings();
+      await tx.putSettings({ ...settings, coach: { ...settings.coach, pplStartedOn: day.localDate } });
+      return res;
+    });
+  }
+
+  private async acceptProgramInTx(
+    tx: StoreTx,
+    input: { baseVersionId: string | null; program: Program; source: PlanVersion['source'] },
+  ): Promise<TrainingResult<{ plan: PlanVersion; changes: ProgramChange[] }>> {
+    {
       const tp = await tx.getTrainingProfile();
       if (!tp) return { status: 'rejected', reason: 'no-training-profile' };
       let program: Program;
@@ -504,7 +582,7 @@ export class AvciService {
       };
       await tx.insertPlan(plan);
       return { status: 'ok', value: { plan, changes } };
-    });
+    }
   }
 
   /**
@@ -843,6 +921,7 @@ export class AvciService {
           rewardsFrozen: clockAnomaly,
           checkinToday: (await tx.getCheckin(day.id)) !== null,
           readinessBlocked: decisions.some(isReadinessHold),
+          healthBlocked: await this.healthHold(tx, day.localDate),
           decisions: decisions.filter((d) => d.kind !== 'increase'),
           proposals: (await tx.listProposals(500)).filter((p) => p.weeklyCycleId === cycle.id),
           increments: await tx.listIncrements(),
@@ -915,6 +994,8 @@ export class AvciService {
       const fresh = (await this.evaluateAll(tx, plan, day, proposal.exerciseId))[0];
       // Today's readiness blocks acceptance but does not invalidate the evidence.
       if (fresh && isReadinessHold(fresh)) return { status: 'rejected', reason: 'readiness-blocked' };
+      // Koç safety gate: yellow/red health markers freeze increases (the evidence stays valid).
+      if (await this.healthHold(tx, day.localDate)) return { status: 'rejected', reason: 'health-blocked' };
       if (!fresh || fresh.kind !== 'increase' || `${fresh.evidenceKey}@${plan.id}` !== baseKey(proposal.evidenceKey)) return stale();
       // The stored numbers are only applied when the deterministic rules produce exactly the same
       // ones now (a restored or otherwise altered record cannot carry its own target into the plan).
@@ -994,6 +1075,13 @@ export class AvciService {
   }
 
   // ---- internals (always called inside a transaction) ----
+
+  /** Koç safety gate: true when health markers are yellow/red on `today`. */
+  private async healthHold(tx: StoreTx, today: string): Promise<boolean> {
+    const settings = await tx.getSettings();
+    const markers = await tx.listHealthMarkers();
+    return evaluateHealth({ markers, declaredUse: settings.coach.declaredUse, nextLabDue: settings.coach.nextLabDue, today }).level !== 'green';
+  }
 
   private deviceTimeZone(): string {
     const tz = this.clock.timeZone();

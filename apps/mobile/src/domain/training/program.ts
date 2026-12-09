@@ -294,6 +294,10 @@ const GROUP: Record<Pattern, MuscleGroup | null> = {
   'single-leg': 'legs',
   calves: 'legs',
   core: null,
+  'chest-fly': 'push',
+  'rear-delt': 'pull',
+  'knee-extension': 'legs',
+  'knee-flexion': 'legs',
 };
 
 /** Number of sessions per week that train each group: stated honestly in the UI. */

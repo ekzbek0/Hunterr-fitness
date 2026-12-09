@@ -140,7 +140,7 @@ describe('program generation and validation', () => {
 
   it('alternatives keep the movement pattern and respect equipment/limitations', () => {
     const alts = alternativesFor('bb-bench-press', ['dumbbell', 'bench', 'bodyweight'], ['wrist-loading']);
-    expect(alts.map((e) => e.id)).toEqual(['db-bench-press']);
+    expect(alts.map((e) => e.id)).toEqual(['db-bench-press', 'incline-db-press']);
     expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
   });
 });

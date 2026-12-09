@@ -4,14 +4,19 @@
  * every check (size, JSON, format, version, checksum, full data validation)
  * before the caller may write anything. Pure: the time is passed in.
  */
-import type { BackupData } from '@/data/types';
+import { DEFAULT_COACH, type BackupData } from '@/data/types';
 
 import { canonicalJson } from './canonical-json';
 import { sha256Hex } from './sha256';
 import { IssueList, isIsoTimestamp, validateBackupData, type BackupIssue } from './validate';
 
 export const BACKUP_FORMAT = 'avci-backup';
-export const BACKUP_VERSION = 1;
+/**
+ * v2 (Koç): adds `healthMarkers` and `settings.coach`. v1 files are still
+ * accepted: after their checksum is verified they are upgraded in memory with
+ * the v2 defaults (no markers, default coach settings) and fully validated.
+ */
+export const BACKUP_VERSION = 2;
 /** Largest accepted backup text, in UTF-16 characters (about 20 MB of JSON). */
 export const MAX_BACKUP_CHARS = 20 * 1024 * 1024;
 /** Same limit for a picked file's byte size, checked before reading it. */
@@ -19,7 +24,8 @@ export const MAX_BACKUP_BYTES = MAX_BACKUP_CHARS;
 
 export interface BackupEnvelope {
   format: typeof BACKUP_FORMAT;
-  version: typeof BACKUP_VERSION;
+  /** The file's own version (an upgraded v1 file reports 1). */
+  version: number;
   exportedAt: string;
   /** Informational: the app data schema the file was written from. */
   appSchema: string;
@@ -114,17 +120,39 @@ export function parseBackupText(text: unknown): ParsedBackup {
     list.add('checksum', 'checksum', 'Sağlama toplamı tutmuyor: dosya bozulmuş veya sonradan değiştirilmiş.');
     return fail(list);
   }
-  const v = validateBackupData(raw.data);
+  const upgraded = upgradeBackupData(raw.data as Record<string, unknown>, version as number, list);
+  if (!upgraded) return fail(list);
+  const v = validateBackupData(upgraded);
   if (!v.ok) return { ok: false, errors: v.errors, totalErrors: v.totalErrors };
   return {
     ok: true,
     envelope: {
       format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
+      version: version as number,
       exportedAt: raw.exportedAt as string,
       appSchema: raw.appSchema as string,
       checksum: actual,
       data: v.data,
     },
+  };
+}
+
+/** Brings older backup data to the current shape. Pure; never mutates `data`. */
+function upgradeBackupData(data: Record<string, unknown>, version: number, list: IssueList): Record<string, unknown> | null {
+  if (version >= BACKUP_VERSION) return data;
+  // v1 -> v2: the Koç tables must not already exist in a v1 file.
+  if ('healthMarkers' in data) {
+    list.add('structure', 'healthMarkers', 'Sürüm 1 yedekte bu tablo olamaz: "healthMarkers".');
+    return null;
+  }
+  const settings = data.settings;
+  if (isRec(settings) && 'coach' in settings) {
+    list.add('structure', 'settings.coach', 'Sürüm 1 yedekte bu alan olamaz: "settings.coach".');
+    return null;
+  }
+  return {
+    ...data,
+    healthMarkers: [],
+    settings: isRec(settings) ? { ...settings, coach: structuredClone(DEFAULT_COACH) } : settings,
   };
 }
