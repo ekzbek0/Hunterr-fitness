@@ -269,3 +269,26 @@ task-day travel policy, persistence adapter, versions, and sync conflict policy.
   ve yazım geri alınır. Gerekçe: aynı sayıda kayıt/XP ile hatalı yük/ayar veya silme
   sonrasında kalan etkin hatırlatıcı ayarları eski özet denetiminden geçebiliyordu.
   İki depo hata enjeksiyonu, rollback ve satır sırası uyumluluğu test edildi.
+
+- 2026-12-09 (Koç): Koç yalnız kurallarla çalışır (LLM/bulut yok). Mezosikl rehberi
+  RIR 2'nin altına inmez; güvenlik RIR tabanı varsa haftalık rehber gösterilmez. Kademe
+  (K1–K6) XP vermez ve yükü belirlemez. Sağlık değeri kırmızıysa yük artışı durur.
+  PED: madde/doz/kür/PCT alanı yok, yalnız risk bilgisi ve hekim yönlendirmesi.
+- 2026-12-09 (beslenme): Tek yeni XP bağı mevcut protein alışkanlığıdır (15 XP);
+  günlük hedef 1200 kcal altına inemez. Kalori hedefi ±%10 aralık olarak gösterilir,
+  üstüne çıkmak uyarı rengi almaz (katı hedeflerin suçluluk yarattığı kullanıcı
+  geri bildirimi).
+- 2026-12-09 (rekor/oyun): Rekorlar türetilir ve saklanmaz; 1RM ve hacim rekoru yok
+  (ek hacmi ödüllendirmemek için). Seri, haftalık görev, boss ve başarımlar kozmetiktir,
+  XP defterine yazmaz; seri gizlenebilir ve dinlenme günü seriyi bozmaz.
+- 2026-12-09 (fotoğraf): Fotoğraflar yalnız cihazda (native belge klasörü / web'de ayrı
+  IndexedDB), yedeğe girmez, geri yükleme dokunmaz, tümünü sil siler; analiz yok.
+  SQLite migration 7 ölçüm tablosunu CHECK kısıtı için yeniden kurar.
+- 2026-12-09 (bildirim): Dinlenme bildirimi `avcirest-` önekini kullanır; günlük
+  hatırlatma uzlaştırması yalnız `avci-` kimliklerine dokunur.
+- 2026-12-09 (yedek sürüm 3): Sürüm 2 geliştirme sırasında büyüdü; sürüm 3'e geçildi ve
+  sürüm 2 dosyasında eksik tablo/ayarlar varsayılanla doldurulur. Sürüm 1 dosyası sonraki
+  alanları taşırsa reddedilir. Fotoğraflar hiçbir sürümde yedekte yoktur.
+- 2026-12-09 (yorum eklemeleri): Plaka hesaplayıcı ve ısınma önerisi yalnız bilgidir,
+  kaydı veya planı değiştirmez. CSV dışa aktarma yalnız bitmiş antrenman setlerini
+  içerir (ölçüm, sağlık, fotoğraf yok), formül enjeksiyonuna karşı korunur.

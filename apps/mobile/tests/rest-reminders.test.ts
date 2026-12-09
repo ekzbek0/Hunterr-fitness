@@ -161,4 +161,17 @@ describe.each(backends)('rest service ($name)', (backend) => {
     await reminders.wipe();
     expect(sched.scheduled.size).toBe(0);
   });
+
+  it('with daily reminders off (or permission missing) reconciliation still leaves the rest notification alone', async () => {
+    ok(await rest.setPrefs({ notify: true, autoStart: false, seconds: 90 }));
+    ok(await rest.startRest(sessionId, 90));
+    const reminders = new ReminderService(repo, sched, clock);
+    expect((await reminders.reconcile()).state).toBe('off');
+    expect(sched.scheduled.has(`${REST_ID_PREFIX}${sessionId}`)).toBe(true);
+    await reminders.save({ enabled: true, times: ['19:00'], weeklyReview: false });
+    sched.perm = 'denied';
+    expect((await reminders.reconcile()).state).toBe('permission-denied');
+    expect(sched.scheduled.has(`${REST_ID_PREFIX}${sessionId}`)).toBe(true);
+    expect([...sched.scheduled.keys()].filter((id) => id.startsWith('avci-'))).toEqual([]);
+  });
 });

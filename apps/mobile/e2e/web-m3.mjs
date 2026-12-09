@@ -187,7 +187,7 @@ try {
   const backupPath = join(profileDir, 'yedek.json');
   await download.saveAs(backupPath);
   const env = JSON.parse(readFileSync(backupPath, 'utf8'));
-  check(download.suggestedFilename() === 'avci-yedek-2026-11-09.json' && env.format === 'avci-backup' && env.version === 2, 'versioned backup file downloaded');
+  check(download.suggestedFilename() === 'avci-yedek-2026-11-09.json' && env.format === 'avci-backup' && env.version === 3, 'versioned backup file downloaded');
   check(env.data.sets.length === 2 && env.data.ledger.length === 2 && env.data.measurements.length === 1 && env.data.plans.length >= 1, 'backup holds sets, XP ledger, plan versions and measurements');
 
   // Change data after the export so a restore is visible.
@@ -209,10 +209,10 @@ try {
   await page.getByTestId('backup-rejected').waitFor();
   check((await page.getByTestId('backup-restore-confirm').count()) === 0, 'corrupt file cannot be restored');
   const unsupportedPath = join(profileDir, 'yeni-surum.json');
-  writeFileSync(unsupportedPath, readFileSync(backupPath, 'utf8').replace('"version": 1', '"version": 2'));
+  writeFileSync(unsupportedPath, readFileSync(backupPath, 'utf8').replace(/"version": \d+/, '"version": 99'));
   await page.getByRole('button', { name: 'Kapat' }).click();
   await pick(unsupportedPath);
-  await page.getByTestId('backup-rejected').waitFor();
+  await page.getByTestId('backup-rejected').getByText(/daha yeni bir sürümüyle/).waitFor();
   await tab(page, 'Bugün');
   check((await xp(page)).includes('Toplam 85 XP'), 'corrupt and unsupported files left the data unchanged (85 XP)');
 

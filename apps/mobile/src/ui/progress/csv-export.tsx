@@ -7,8 +7,9 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { historyCsv } from '@/domain/progress/csv';
-import { saveCsvFile } from '@/platform/backup-file';
+import { saveCsvFile, TEMP_LEFT_NOTICE } from '@/platform/backup-file';
 import { PROGRESS_SESSION_LIMIT, type HistoryEntry } from '@/services/progress-service';
+import { formatBackupError } from '@/ui/backup-errors';
 import { Button, Card, T } from '@/ui/components';
 import { exerciseName } from '@/ui/labels';
 
@@ -25,10 +26,11 @@ export function CsvExport({ history, today }: { history: HistoryEntry[]; today: 
       const r = await saveCsvFile(`avci-antrenman-${today}.csv`, csv);
       const where = r.outcome === 'downloaded' ? 'İndirildi' : 'Paylaşım menüsü kapandı';
       setMessage(
-        `${where}: ${history.length} antrenman, ${sets} set.${r.tempCopyRemoved ? '' : ' Geçici kopya silinemedi; uygulamayı yeniden açınca tekrar denenir.'}`,
+        `${where}: ${history.length} antrenman, ${sets} set.${r.tempCopyRemoved ? '' : ` ${TEMP_LEFT_NOTICE}`}`,
       );
     } catch (e) {
-      setMessage(`Dışa aktarılamadı: ${e instanceof Error && e.message ? e.message : 'bilinmeyen hata'}`);
+      // Same display boundary as backups: raw platform errors may hold file paths.
+      setMessage(`Dışa aktarılamadı. ${formatBackupError(e)}`);
     } finally {
       setBusy(false);
     }

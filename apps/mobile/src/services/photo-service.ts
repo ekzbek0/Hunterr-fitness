@@ -35,6 +35,19 @@ export interface PhotoView extends ProgressPhoto {
   uri: string | null;
 }
 
+/**
+ * One queue per file store: list() prunes files that have no record, so a
+ * list that read the records before an add() must not run alongside it.
+ * Keyed by the store, not the service, because screens create new services.
+ */
+const queues = new WeakMap<PhotoFiles, Promise<unknown>>();
+
+function serial<T>(files: PhotoFiles, op: () => Promise<T>): Promise<T> {
+  const run = (queues.get(files) ?? Promise.resolve()).then(op, op);
+  queues.set(files, run.catch(() => undefined));
+  return run;
+}
+
 export class PhotoService {
   constructor(
     private readonly repo: AvciRepository,
@@ -47,13 +60,25 @@ export class PhotoService {
     return localDateIn(this.clock.now(), isValidTimeZone(tz) ? tz : 'UTC');
   }
 
-  async list(): Promise<PhotoView[]> {
+  list(): Promise<PhotoView[]> {
+    return serial(this.files, () => this.listNow());
+  }
+
+  add(source: PickedPhoto, meta: { takenOn: string; pose: PhotoPose | string }): Promise<PhotoResult<ProgressPhoto>> {
+    return serial(this.files, () => this.addNow(source, meta));
+  }
+
+  remove(id: string): Promise<PhotoResult<null>> {
+    return serial(this.files, () => this.removeNow(id));
+  }
+
+  private async listNow(): Promise<PhotoView[]> {
     const photos = await this.repo.transaction((tx) => tx.listPhotos());
     await this.files.prune(new Set(photos.map((p) => p.id))).catch(() => undefined);
     return Promise.all(photos.map(async (p) => ({ ...p, uri: await this.files.uri(p.id).catch(() => null) })));
   }
 
-  async add(source: PickedPhoto, meta: { takenOn: string; pose: PhotoPose | string }): Promise<PhotoResult<ProgressPhoto>> {
+  private async addNow(source: PickedPhoto, meta: { takenOn: string; pose: PhotoPose | string }): Promise<PhotoResult<ProgressPhoto>> {
     const v = validatePhotoMeta(meta, this.today());
     if (!v.ok) return { status: 'rejected', reason: v.error };
     const photo: ProgressPhoto = { id: newId(), ...v.value, recordedAt: this.clock.now().toISOString() };
@@ -68,7 +93,7 @@ export class PhotoService {
     return { status: 'ok', value: photo };
   }
 
-  async remove(id: string): Promise<PhotoResult<null>> {
+  private async removeNow(id: string): Promise<PhotoResult<null>> {
     const exists = (await this.repo.transaction((tx) => tx.listPhotos())).some((p) => p.id === id);
     if (!exists) return { status: 'rejected', reason: 'not-found' };
     await this.repo.transaction((tx) => tx.deletePhoto(id));

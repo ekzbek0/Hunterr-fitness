@@ -100,6 +100,28 @@ describe.each(backends)('photo journal ($name)', (backend) => {
     expect(await repo.transaction((tx) => tx.listLedger(100))).toEqual(ledger);
   });
 
+  it('a list that read the records before an add never sweeps the new photo', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const realPrune = files.prune.bind(files);
+    files.prune = async (keep) => {
+      await gate;
+      return realPrune(keep);
+    };
+    const other = new PhotoService(repo, files, clock); // e.g. a second screen render
+    const listing = photos.list();
+    await new Promise((r) => setTimeout(r, 10));
+    const adding = other.add({ uri: 'file:///picked/new.jpg' }, { takenOn: '2026-11-09', pose: 'front' });
+    await new Promise((r) => setTimeout(r, 10));
+    release();
+    await listing;
+    const r = await adding;
+    expect(r.status).toBe('ok');
+    const list = await photos.list();
+    expect(list).toHaveLength(1);
+    expect(list[0].uri).toBe('file:///picked/new.jpg');
+  });
+
   it('a file left without a record is swept on the next list', async () => {
     files.files.set('orphan', 'file:///orphan.jpg');
     await photos.list();

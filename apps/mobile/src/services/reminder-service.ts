@@ -92,6 +92,14 @@ export class ReminderService {
     return this.serial(() => this.scheduler.cancelAll());
   }
 
+  /**
+   * Reconciliation only owns `avci-` ids: the rest-end notification
+   * (`avcirest-…`) must survive reminders being off. Wide cancel is delete-all only.
+   */
+  private async cancelDailyReminders(): Promise<void> {
+    for (const id of await this.scheduler.listScheduledIds()) await this.scheduler.cancel(id);
+  }
+
   /** Delete-all: no pending reminder and no delivered banner (with a workout title) stays behind. */
   wipe(): Promise<void> {
     return this.serial(async () => {
@@ -111,13 +119,13 @@ export class ReminderService {
       const timeZone = this.clock.timeZone();
       const { settings, days, resolved } = await this.repo.transaction((tx) => this.readPlan(tx, now, timeZone));
       if (!settings.reminders.enabled || settings.reminders.times.length === 0 || days.length === 0) {
-        await this.scheduler.cancelAll();
+        await this.cancelDailyReminders();
         return { state: 'off' };
       }
       const permission = await this.scheduler.permission();
       if (permission !== 'granted') {
         // Nothing can fire anyway; leave no stale requests behind.
-        await this.scheduler.cancelAll();
+        await this.cancelDailyReminders();
         return { state: 'permission-denied', permission };
       }
       const desired = planReminders({

@@ -39,6 +39,9 @@ describe('plate calculator', () => {
     expect(platesFor(35, 'kg', 15)).toEqual({ status: 'ok', bar: 15, perSide: [10] });
     expect(() => platesFor(Number.NaN, 'kg')).toThrow(RangeError);
     expect(() => platesFor(-5, 'kg')).toThrow(RangeError);
+    // A typo like 1 000 000 000 must not build millions of plates.
+    expect(() => platesFor(1e9, 'kg')).toThrow(RangeError);
+    expect(() => platesFor(Number.POSITIVE_INFINITY, 'kg')).toThrow(RangeError);
   });
 });
 

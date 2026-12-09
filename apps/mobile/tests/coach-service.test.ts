@@ -162,9 +162,9 @@ describe.each(backends)('coach service ($name)', (backend) => {
     ok(await coach.setSupplements(['creatine']));
     const backup = new BackupService(repo, clock);
     const out = await backup.exportBackup();
-    expect(BACKUP_VERSION).toBe(2);
+    expect(BACKUP_VERSION).toBe(3);
     const env = JSON.parse(out.json);
-    expect(env.version).toBe(2);
+    expect(env.version).toBe(3);
     expect(env.data.healthMarkers).toHaveLength(1);
     expect(env.data.settings.coach.supplements).toEqual(['creatine']);
     expect((await backup.importBackup(out.json)).status).toBe('restored');
@@ -191,12 +191,30 @@ describe.each(backends)('coach service ($name)', (backend) => {
     const mixed = { ...v1data, meals: [] };
     expect(parseBackupText(JSON.stringify({ ...env, version: 1, checksum: backupChecksum(mixed as unknown as BackupData), data: mixed })).ok).toBe(false);
 
+    // Early v2 files (Koç only, before meals/game/rest/weekly review) still restore with defaults.
+    const early = structuredClone(env.data) as Record<string, unknown>;
+    delete early.meals;
+    delete (early.settings as Record<string, unknown>).nutrition;
+    delete (early.settings as Record<string, unknown>).game;
+    delete (early.settings as Record<string, unknown>).rest;
+    delete ((early.settings as Record<string, unknown>).reminders as Record<string, unknown>).weeklyReview;
+    const v2 = JSON.stringify({ ...env, version: 2, checksum: backupChecksum(early as unknown as BackupData), data: early });
+    expect(parseBackupText(v2).ok).toBe(true);
+    expect((await backup.importBackup(v2)).status).toBe('restored');
+    const afterV2 = await repo.transaction((tx) => tx.dumpAll());
+    expect(afterV2.healthMarkers).toHaveLength(1);
+    expect(afterV2.settings.coach.supplements).toEqual(['creatine']);
+    expect(afterV2.settings.game).toEqual(DEFAULT_GAME);
+    expect(afterV2.settings.rest).toEqual(DEFAULT_REST);
+    expect(afterV2.settings.reminders.weeklyReview).toBe(false);
+    expect(afterV2.meals).toEqual([]);
+
     // v2 shape rules: a v1 file must not carry v2 tables; unknown marker types are refused.
     const bad = structuredClone(env.data);
     bad.healthMarkers[0].type = 'testosterone';
     expect(parseBackupText(JSON.stringify({ ...env, checksum: backupChecksum(bad), data: bad })).ok).toBe(false);
     const empty = { ...emptyBackupData() };
-    expect(parseBackupText(JSON.stringify({ ...env, version: 3, checksum: backupChecksum(empty), data: empty })).ok).toBe(false);
+    expect(parseBackupText(JSON.stringify({ ...env, version: 4, checksum: backupChecksum(empty), data: empty })).ok).toBe(false);
   });
 });
 

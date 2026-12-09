@@ -16,7 +16,7 @@ export const BACKUP_FORMAT = 'avci-backup';
  * accepted: after their checksum is verified they are upgraded in memory with
  * the v2 defaults (no markers, default coach settings) and fully validated.
  */
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 /** Largest accepted backup text, in UTF-16 characters (about 20 MB of JSON). */
 export const MAX_BACKUP_CHARS = 20 * 1024 * 1024;
 /** Same limit for a picked file's byte size, checked before reading it. */
@@ -137,35 +137,43 @@ export function parseBackupText(text: unknown): ParsedBackup {
   };
 }
 
-/** Brings older backup data to the current shape. Pure; never mutates `data`. */
+/**
+ * Brings older backup data to the current shape. Pure; never mutates `data`.
+ * v1: written before Koç; must not carry any later table or setting.
+ * v2: grew during development (Koç, then meals/nutrition, game, rest and the
+ * weekly-review switch); every later part that is missing gets its default.
+ * v3: current; nothing to fill.
+ */
 function upgradeBackupData(data: Record<string, unknown>, version: number, list: IssueList): Record<string, unknown> | null {
   if (version >= BACKUP_VERSION) return data;
-  // v1 -> v2: the Koç tables must not already exist in a v1 file.
-  for (const t of ['healthMarkers', 'meals']) {
-    if (t in data) {
-      list.add('structure', t, `Sürüm 1 yedekte bu tablo olamaz: "${t}".`);
-      return null;
-    }
-  }
   const settings = data.settings;
-  for (const k of ['coach', 'nutrition', 'game', 'rest']) {
-    if (isRec(settings) && k in settings) {
-      list.add('structure', `settings.${k}`, `Sürüm 1 yedekte bu alan olamaz: "settings.${k}".`);
-      return null;
+  if (version === 1) {
+    for (const t of ['healthMarkers', 'meals']) {
+      if (t in data) {
+        list.add('structure', t, `Sürüm 1 yedekte bu tablo olamaz: "${t}".`);
+        return null;
+      }
+    }
+    for (const k of ['coach', 'nutrition', 'game', 'rest']) {
+      if (isRec(settings) && k in settings) {
+        list.add('structure', `settings.${k}`, `Sürüm 1 yedekte bu alan olamaz: "settings.${k}".`);
+        return null;
+      }
     }
   }
+  const keep = <T>(obj: Record<string, unknown>, key: string, fallback: T): unknown => (key in obj ? obj[key] : structuredClone(fallback));
   return {
     ...data,
-    healthMarkers: [],
-    meals: [],
+    healthMarkers: keep(data, 'healthMarkers', []),
+    meals: keep(data, 'meals', []),
     settings: isRec(settings)
       ? {
           ...settings,
-          coach: structuredClone(DEFAULT_COACH),
-          nutrition: structuredClone(DEFAULT_NUTRITION),
-          game: structuredClone(DEFAULT_GAME),
-          rest: structuredClone(DEFAULT_REST),
-          // v1 reminders had no weekly-review switch: off, as before.
+          coach: keep(settings, 'coach', DEFAULT_COACH),
+          nutrition: keep(settings, 'nutrition', DEFAULT_NUTRITION),
+          game: keep(settings, 'game', DEFAULT_GAME),
+          rest: keep(settings, 'rest', DEFAULT_REST),
+          // Older reminders had no weekly-review switch: off, as before.
           reminders: isRec(settings.reminders) && !('weeklyReview' in settings.reminders) ? { ...settings.reminders, weeklyReview: false } : settings.reminders,
         }
       : settings,

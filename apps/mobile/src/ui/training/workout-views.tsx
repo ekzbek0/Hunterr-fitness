@@ -10,7 +10,7 @@ import { CLOCK_TOLERANCE_MS, formatRest, REST_PRESETS_S, restView, type RestTime
 import { addDays } from '@/domain/training/schedule';
 import type { PlannedSession } from '@/domain/training/schedule';
 import { warmupRamp } from '@/domain/training/warmup';
-import { parseDecimal, type LoadUnit, type SetInput, type SetKind } from '@/domain/training/workout';
+import { parseDecimal, SET_LIMITS, type LoadUnit, type SetInput, type SetKind } from '@/domain/training/workout';
 import type { ActiveWorkout } from '@/services/avci-service';
 import { Button, Card, Chip, Field, T } from '@/ui/components';
 import { exerciseName, formatDate, LOAD_CONVENTION_LABELS, loadText, prescriptionText, WEEKDAY_SHORT } from '@/ui/labels';
@@ -108,7 +108,7 @@ function workRef(logged: SetLog[], previous: SetLog[] | undefined): LoadTarget |
 
 /** Plate calculator line for barbell lifts (information only). */
 function plateNote(barbell: boolean, load: number | null, unit: LoadUnit): string | null {
-  if (!barbell || load === null || Number.isNaN(load) || load <= 0) return null;
+  if (!barbell || load === null || !Number.isFinite(load) || load <= 0 || load > SET_LIMITS.loadMax) return null;
   const r = platesFor(load, unit);
   const bar = `${fmt(r.bar)} ${unit} bar`;
   if (r.status === 'below-bar') return `Plaka: ${fmt(load)} ${unit}, standart bardan (${bar}) hafif.`;

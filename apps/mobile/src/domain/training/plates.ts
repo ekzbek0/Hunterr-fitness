@@ -3,7 +3,7 @@
  * barbell for a total load. It never changes the logged or planned load.
  * Works in hundredths to avoid float noise (1.25 kg plates).
  */
-import type { LoadUnit } from './workout';
+import { SET_LIMITS, type LoadUnit } from './workout';
 
 export const BAR_WEIGHT: Record<LoadUnit, number> = { kg: 20, lb: 45 };
 export const PLATES: Record<LoadUnit, readonly number[]> = {
@@ -20,7 +20,7 @@ export type PlateResult =
 const H = (v: number) => Math.round(v * 100);
 
 export function platesFor(total: number, unit: LoadUnit, bar: number = BAR_WEIGHT[unit]): PlateResult {
-  if (!Number.isFinite(total) || total < 0 || !Number.isFinite(bar) || bar < 0) throw new RangeError('load');
+  if (!Number.isFinite(total) || total < 0 || total > SET_LIMITS.loadMax || !Number.isFinite(bar) || bar < 0) throw new RangeError('load');
   if (H(total) < H(bar)) return { status: 'below-bar', bar };
   let side = (H(total) - H(bar)) / 2;
   const perSide: number[] = [];

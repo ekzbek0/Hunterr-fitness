@@ -77,6 +77,7 @@ try {
   check((await page.getByTestId('exposure').innerText()).includes('bacaklar 1 gün'), 'proposal states legs once a week');
   await page.getByRole('button', { name: 'Programı kabul et' }).click();
   await page.getByText('Program kabul edildi').waitFor();
+  await page.getByTestId('week-row').nth(4).waitFor();
   check((await page.getByTestId('week-row').count()) === 5, 'week shows 5 planned sessions');
 
   await page.getByRole('button', { name: 'Antrenmana başla: İtiş A' }).click();
@@ -122,7 +123,8 @@ try {
   check((await page.getByTestId('change-list').innerText()).includes('3×8–12'), 'preview shows before/after prescription');
   await page.getByRole('button', { name: 'Değişiklikleri onayla' }).click();
   await page.getByText('Program güncellendi').waitFor();
-  check(await page.getByText('Program sürümü 2').isVisible(), 'new plan version stored');
+  await page.getByText('Program sürümü 2').waitFor();
+  check(true, 'new plan version stored');
   await page.reload();
   await tab(page, 'Antrenman');
   await page.getByText('Program sürümü 2').waitFor();

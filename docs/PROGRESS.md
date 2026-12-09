@@ -2,6 +2,61 @@
 
 ## Status
 
+## 2026-12-09 / Koç, beslenme, rekorlar, oyun katmanı, ölçüler+fotoğraf, dinlenme, yorum eklemeleri
+
+Dal `claude/project-thread-p6fv8o`. Yalnız bu bulut ortamı (Linux, Node 22.23.5,
+npm 10.9.9); gerçek iPhone yok.
+
+- **Koç + PPL** (bcc7704, 1f30d1e): yalnız kurallarla çalışan koç; A/B itiş-çekiş-bacak
+  şablonu (katalog v2), mezosikl rehberi RIR 2'nin altına inmez, güvenlik RIR tabanı
+  haftalık rehberin yerine geçer. Sağlık değerleri: tansiyon 14 gün penceresi,
+  ≥180/120 tek ölçümde kırmızı. Risk kartları ve hekim yönlendirmesi; PED için doz/kür
+  alanı yok. Kademe (tier) XP vermez.
+- **Beslenme** (23c56da): tahmin + elle hedef, 1200 kcal tabanı, öğün kaydı ve tekrar,
+  protein hedefine ulaşınca mevcut protein alışkanlığı (15 XP) tamamlanır; başka XP yok.
+- **Rekorlar** (9240f77): türetilmiş (saklanmaz), 1RM ve hacim rekoru yok; haftalık
+  çalışma seti grafiği; bitiş mesajında rekor satırı.
+- **Oyun katmanı** (81c0a31): gün serisi (dinlenme günü sayılır, borç yok, gizlenebilir),
+  haftalık görev, mezosikl 4. hafta "boss"u, kozmetik başarımlar. XP defterine yazmaz.
+- **Ölçüler v2 + fotoğraf günlüğü** (9941b11): boyun/omuz/ön kol/baldır; SQLite
+  migration 7 ölçüm tablosunu yeniden kurar (satırlar kopyalanır), `progress_photo`
+  tablosu; IndexedDB belge v7. Fotoğraflar yalnız cihazda, yedekte yok, analiz yok;
+  tümünü sil dosyaları da siler. `expo-image-picker ~58.0.10` eklendi.
+- **Dinlenme + hatırlatmalar** (7b28873): isteğe bağlı dinlenme sonu bildirimi
+  (`avcirest-` öneki), iş setinden sonra otomatik dinlenme, varsayılan süre, Pazar
+  haftalık değerlendirme hatırlatması.
+- **Yorum karşılaştırmasından eklemeler** (d1af3be): plaka hesaplayıcı, isteğe bağlı
+  ısınma basamağı önerisi (kaydedilmez, XP yok), antrenman geçmişi CSV dışa aktarma,
+  kalori hedefi ±%10 aralık ve yargısız metin. Kaynaklar: Strong/Hevy karşılaştırmaları
+  (önceki performans, plaka hesaplayıcı, hızlı kayıt, veri dışa aktarma), MyFitnessPal
+  şikâyetleri (katı hedefler, reklam/ödeme duvarı), UCL 2025 çalışması (katı kalori
+  hedefleri, seri baskısı ve rahatsız edici bildirimler suçluluk ve bırakmaya yol açıyor).
+  Önceki performans, öğün tekrarı, seri gizleme ve isteğe bağlı bildirimler zaten vardı.
+- **Bağımsız inceleme (özellik 3–6 + eklemeler) ve düzeltmeler:**
+  1. Günlük hatırlatmalar kapalıyken her yenileme dinlenme bildirimini iptal ediyordu;
+     uzlaştırma artık yalnız `avci-` kimliklerini iptal eder (geniş iptal yalnız tümünü sil).
+  2. Erken sürüm-2 yedekleri (oyun/dinlenme ayarı yok) reddediliyordu; yedek sürümü 3,
+     sürüm 2'de eksik her parça varsayılanla doldurulur, sürüm 1 kuralı aynı.
+  3. Çok büyük ağırlık yazımı plaka hesaplayıcıyı dondurabiliyordu; üst sınır eklendi.
+  4. Eşzamanlı fotoğraf listeleme yeni eklenen fotoğrafın dosyasını silebiliyordu;
+     dosya deposu başına sıra kuyruğu eklendi.
+  Ayrıca CSV hata mesajı yedekle aynı görüntü sınırından geçer (ham platform metni yok)
+  ve `web-m3` içindeki "desteklenmeyen sürüm" kontrolü gerçekten ret metnini bekler;
+  `web-training` içindeki iki zamanlama hassas kontrol `waitFor` kullanır.
+
+### Çalıştırılan komutlar (apps/mobile)
+- `npx vitest run`: 31 dosya, **515/515** geçti.
+- `npx tsc --noEmit -p .` ve `npm run lint`: temiz.
+- `npx expo export --platform web` ve `npm run test:web` (13 Chromium akışı): hepsi geçti, çıkış 0.
+
+### Doğrulanmamış
+- Gerçek iPhone'da hiçbir şey çalıştırılmadı: SQLite migration 6–7, bildirimler (dinlenme,
+  haftalık değerlendirme), fotoğraf seçici/kamera, EXIF temizliği, dosya sistemi,
+  paylaşım menüsüyle CSV kaydı.
+- `npx expo-doctor` ve `npx expo install --check` bu ortamda ağ nedeniyle çalışmaz;
+  geçti olarak sayılmaz.
+- Main'e birleştirme, yayımlama, mağaza veya ücretli hizmet işlemi yapılmadı.
+
 ## 2026-11-11 / Geri yükleme ve silme sonrası tüm içeriğin doğrulanması
 
 - Uzak ref'ler okundu: en yeni Claude dalı `claude/project-thread-odi8ww` (`cfd122b`),
