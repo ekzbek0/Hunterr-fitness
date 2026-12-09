@@ -203,7 +203,8 @@ const KEYS = {
   increment: ['key', 'unit', 'value'],
   equipmentIncrement: ['key', 'unit', 'value', 'confirmedAt'],
   measurement: ['id', 'type', 'value', 'unit', 'measuredOn', 'recordedAt', 'deletedAt'],
-  settings: ['speechEnabled', 'reminders', 'coach', 'nutrition'],
+  settings: ['speechEnabled', 'reminders', 'coach', 'nutrition', 'game'],
+  game: ['showStreaks'],
   nutrition: ['goal', 'targets'],
   targets: ['kcal', 'proteinG', 'carbsG', 'fatG'],
   meal: ['id', 'localDate', 'name', 'kcal', 'proteinG', 'carbsG', 'fatG', 'recordedAt'],
@@ -653,6 +654,8 @@ function checkSettings(out: IssueList, v: unknown) {
   f.bool('speechEnabled');
   checkCoach(out, f.rec.coach);
   checkNutrition(out, f.rec.nutrition);
+  const game = record(out, f.rec.game, 'settings.game', KEYS.game);
+  if (game) game.bool('showStreaks');
   const rem = record(out, f.rec.reminders, 'settings.reminders', KEYS.reminders);
   if (!rem) return;
   rem.bool('enabled');

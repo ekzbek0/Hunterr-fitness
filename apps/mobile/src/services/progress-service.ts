@@ -15,7 +15,6 @@ import {
   type MeasurementGroup,
   type MeasurementValidation,
 } from '@/domain/progress/measurements';
-import { achievementsFor, type Achievement } from '@/domain/game/achievements';
 import { bestRecords, recordEvents, weeklyWorkSets, type ExerciseRecord, type RecordEvent, type WeekSets } from '@/domain/progress/records';
 import { buildExerciseSeries, type ExerciseSeries } from '@/domain/progress/series';
 import { addDays } from '@/domain/training/schedule';
@@ -64,8 +63,6 @@ export interface ProgressSnapshot {
   /** Records of the last RECENT_RECORD_DAYS days, newest first. */
   recentRecords: RecordEvent[];
   weeklySets: WeekSets[];
-  /** Cosmetic only: never grant XP or change training. */
-  achievements: Achievement[];
 }
 
 export type AddMeasurementResult =
@@ -117,7 +114,6 @@ export class ProgressService {
         .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn) || b.recordedAt.localeCompare(a.recordedAt));
       const events = recordEvents(series);
       const since = addDays(today, -(RECENT_RECORD_DAYS - 1));
-      const settings = await tx.getSettings();
       return {
         hasProfile: profile !== null,
         today,
@@ -129,7 +125,6 @@ export class ProgressService {
         records: bestRecords(series),
         recentRecords: events.filter((e) => e.date >= since).reverse(),
         weeklySets: weeklyWorkSets(history, today, WEEKLY_SETS_WEEKS),
-        achievements: achievementsFor({ recordCount: events.length, tierReached: settings.coach.tierReached }),
       };
     });
   }

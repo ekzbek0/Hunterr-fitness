@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { MIGRATIONS } from '@/data/sqlite/migrations';
 import { createSqliteRepository } from '@/data/sqlite/sqlite-repository';
-import { DEFAULT_COACH, DEFAULT_NUTRITION } from '@/data/types';
+import { DEFAULT_COACH, DEFAULT_GAME, DEFAULT_NUTRITION } from '@/data/types';
 
 import type { AvciRepository, BackupData } from '@/data/types';
 import { backupChecksum, BACKUP_VERSION, parseBackupText } from '@/domain/backup/format';
@@ -175,6 +175,7 @@ describe.each(backends)('coach service ($name)', (backend) => {
     delete v1data.meals;
     delete (v1data.settings as Record<string, unknown>).coach;
     delete (v1data.settings as Record<string, unknown>).nutrition;
+    delete (v1data.settings as Record<string, unknown>).game;
     const v1 = JSON.stringify({ ...env, version: 1, checksum: backupChecksum(v1data as unknown as BackupData), data: v1data });
     const parsed = parseBackupText(v1);
     expect(parsed.ok).toBe(true);
@@ -217,6 +218,7 @@ describe('SQLite v4 (M3) -> latest (Koç + Beslenme)', () => {
       reminders: { enabled: true, times: ['07:30'] },
       coach: DEFAULT_COACH,
       nutrition: DEFAULT_NUTRITION,
+      game: DEFAULT_GAME,
     });
     expect(await repo.transaction((tx) => tx.listMeals('2000-01-01', '2100-01-01'))).toEqual([]);
     await repo.close();

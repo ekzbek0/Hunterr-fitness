@@ -9,6 +9,7 @@ import { questsSpeech } from '@/domain/speech/text';
 import type { CheckinInput, CoreSuggestion, TriState } from '@/domain/training/readiness';
 import type { CompletionResult, TodaySnapshot } from '@/services/avci-service';
 import { useAvci } from '@/ui/avci-context';
+import { WeekQuestCard } from '@/ui/game-cards';
 import { SpeakButton } from '@/ui/speak-button';
 import { Button, Card, Chip, Screen, StorageGate, T, XpBar } from '@/ui/components';
 import { formatDate, RANK_TITLES, REASON_LABELS, RESOLUTION_LABELS } from '@/ui/labels';
@@ -128,6 +129,7 @@ function Today() {
         }
       />
 
+      <WeekQuestCard />
       <CoachLink />
 
       <Card>

@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { avatarFor, badgesFor, nextBadge } from '@/domain/game/cosmetics';
 import { MAX_LEVEL, multiplierLabel, xpForLevel, type MultiplierHalves } from '@/domain/game/economy';
-import { AchievementsCard } from '@/ui/achievements-card';
+import { AchievementsCard } from '@/ui/game-cards';
 import { useAvci } from '@/ui/avci-context';
 import { AvatarEmblem, BadgeList } from '@/ui/avatar';
 import { Card, Screen, StorageGate, T, XpBar } from '@/ui/components';

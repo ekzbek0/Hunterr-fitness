@@ -70,9 +70,9 @@ describe('weekly work sets (Monday weeks, zeros kept, oldest first)', () => {
 
 describe('achievements (cosmetic only, no XP)', () => {
   it('unlock from record count and training tier; ids are unique; none carries XP', () => {
-    const none = achievementsFor({ recordCount: 0, tierReached: 1 });
+    const none = achievementsFor({ recordCount: 0, tierReached: 1, bestStreak: 0, recoveryDays: 0, weeklyReviews: 0, bossWins: 0 });
     expect(none.every((a) => !a.unlocked)).toBe(true);
-    const some = achievementsFor({ recordCount: 10, tierReached: 3 });
+    const some = achievementsFor({ recordCount: 10, tierReached: 3, bestStreak: 0, recoveryDays: 0, weeklyReviews: 0, bossWins: 0 });
     const ids = some.filter((a) => a.unlocked).map((a) => a.id);
     expect(ids).toEqual(expect.arrayContaining(['first-record', 'record-10', 'tier-2', 'tier-3']));
     expect(ids).not.toContain('tier-4');

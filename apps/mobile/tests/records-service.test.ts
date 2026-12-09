@@ -10,6 +10,7 @@ import type { AvciRepository } from '@/data/types';
 import { DRAFT_TRAINING_PROFILE } from '@/domain/training/profile';
 import type { SetInput } from '@/domain/training/workout';
 import { AvciService } from '@/services/avci-service';
+import { GameService } from '@/services/game-service';
 import { ProgressService } from '@/services/progress-service';
 
 import { backends, FakeClock, goodCheckin } from './helpers';
@@ -64,7 +65,7 @@ describe.each(backends)('records service ($name)', (backend) => {
     expect(p.records.find((r) => r.exerciseId === 'bb-bench-press')).toMatchObject({ value: 62.5, reps: 8, date: '2026-11-13' });
     expect(p.recentRecords.map((e) => [e.kind, e.value])).toEqual([['top-load', 62.5]]);
     expect(p.weeklySets.at(-1)).toEqual({ weekStart: '2026-11-09', workSets: 3 });
-    expect(p.achievements.find((a) => a.id === 'first-record')?.unlocked).toBe(true);
+    expect(ok(await new GameService(repo, clock).load()).achievements.find((a) => a.id === 'first-record')?.unlocked).toBe(true);
     expect((await progress.recordsForSession(fri.sessionId)).map((e) => e.value)).toEqual([62.5]);
 
     await train('2026-11-16', [bench(70, 8)], 'abandon');
@@ -79,7 +80,7 @@ describe.each(backends)('records service ($name)', (backend) => {
       await tx.putSettings({ ...s, coach: { ...s.coach, tierReached: 3, tierReachedOn: '2026-11-09' } });
     });
     const before = await repo.transaction((tx) => tx.listLedger(100));
-    const p = await progress.loadProgress();
+    const p = ok(await new GameService(repo, clock).load());
     expect(p.achievements.filter((a) => a.category === 'tier' && a.unlocked).map((a) => a.id)).toEqual(['tier-2', 'tier-3']);
     expect(await repo.transaction((tx) => tx.listLedger(100))).toEqual(before);
   });

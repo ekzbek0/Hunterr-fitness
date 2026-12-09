@@ -251,12 +251,20 @@ export interface NutritionSettings {
 
 export const DEFAULT_NUTRITION: NutritionSettings = { goal: null, targets: null };
 
+/** Game presentation preferences (PRODUCT: streak presentation can be turned off). */
+export interface GameSettings {
+  showStreaks: boolean;
+}
+
+export const DEFAULT_GAME: GameSettings = { showStreaks: true };
+
 /** M3: local preferences. Reminders and speech are off until the user turns them on. */
 export interface AppSettings {
   speechEnabled: boolean;
   reminders: { enabled: boolean; times: string[] };
   coach: CoachSettings;
   nutrition: NutritionSettings;
+  game: GameSettings;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -264,6 +272,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reminders: { enabled: false, times: [] },
   coach: DEFAULT_COACH,
   nutrition: DEFAULT_NUTRITION,
+  game: DEFAULT_GAME,
 };
 
 /**
@@ -275,7 +284,13 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
   const d = structuredClone(DEFAULT_SETTINGS);
   if (!raw) return d;
   const r = structuredClone(raw);
-  return { ...d, ...r, coach: { ...d.coach, ...(r.coach ?? {}) }, nutrition: { ...d.nutrition, ...(r.nutrition ?? {}) } };
+  return {
+    ...d,
+    ...r,
+    coach: { ...d.coach, ...(r.coach ?? {}) },
+    nutrition: { ...d.nutrition, ...(r.nutrition ?? {}) },
+    game: { ...d.game, ...(r.game ?? {}) },
+  };
 }
 
 /** Every persisted record, as exported/restored by the backup feature. */
