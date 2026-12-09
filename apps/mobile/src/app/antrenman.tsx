@@ -5,7 +5,9 @@ import type { Program, ProgramChange } from '@/domain/training/program';
 import type { ScheduleConflict } from '@/domain/training/schedule';
 import type { SetInput } from '@/domain/training/workout';
 import type { CompletionResult, TrainingResult, TrainingSnapshot, WeeklyReviewSnapshot } from '@/services/avci-service';
+import type { WorkoutSession } from '@/data/types';
 import { ProgressService } from '@/services/progress-service';
+import type { RestNotificationState } from '@/services/rest-service';
 import { useAvci } from '@/ui/avci-context';
 import { Button, Card, Screen, StorageGate, T } from '@/ui/components';
 import { describeConflict, exerciseName, PROGRAM_ERROR_LABELS, REASON_LABELS, TRAINING_REJECT_LABELS } from '@/ui/labels';
@@ -15,6 +17,13 @@ import { TrainingProfileForm } from '@/ui/training/profile-form';
 import { ExposureNote, ProgramEditor, ProposalPreview } from '@/ui/training/program-views';
 import { WeeklyReviewView } from '@/ui/training/weekly-views';
 import { WeekView, WorkoutLogger } from '@/ui/training/workout-views';
+
+/** Extra line for the rest-end notification outcome ('' when nothing to say). */
+function restNote(n: RestNotificationState): string {
+  if (n === 'denied') return ' Bildirim izni yok; dinlenme bitişi bildirilmeyecek (sayaç yine çalışır).';
+  if (n === 'error') return ' Dinlenme bildirimi planlanamadı; sayaç yine çalışır.';
+  return '';
+}
 
 export default function TrainingScreen() {
   return (
@@ -54,7 +63,7 @@ function rewardText(reward: CompletionResult): string {
 }
 
 function Training() {
-  const { service, dataVersion, act, repo } = useAvci();
+  const { service, dataVersion, act, repo, rest } = useAvci();
   const [snap, setSnap] = useState<TrainingSnapshot | null>(null);
   const [mode, setMode] = useState<Mode>('main');
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -229,9 +238,11 @@ function Training() {
           lastPerformance={snap.lastPerformance}
           busy={busy}
           onLog={async (input: SetInput) => {
-            const r = await run(() => service.logSet(sessionId, input));
+            if (!rest) return false;
+            const r = await run(() => rest.logSet(sessionId, input));
             if (r?.status === 'ok') {
-              setMessage(`Set kaydedildi (${input.kind === 'work' ? 'çalışma' : 'ısınma'}).`);
+              const auto = r.value.rest ? ` Dinlenme başladı.${restNote(r.value.rest.notification)}` : '';
+              setMessage(`Set kaydedildi (${input.kind === 'work' ? 'çalışma' : 'ısınma'}).${auto}`);
               return true;
             }
             if (r) setMessage(rejectText(r));
@@ -242,7 +253,7 @@ function Training() {
             setMessage(r?.status === 'ok' ? 'Set silindi.' : r ? rejectText(r) : null);
           }}
           onFinish={async () => {
-            const r = await run(() => service.finishWorkout(sessionId));
+            const r = await run(() => (rest ? rest.finishWorkout(sessionId) : service.finishWorkout(sessionId)));
             if (r?.status === 'ok') {
               // Records are derived from the finished log; a read failure only hides the note.
               const records = repo ? await new ProgressService(repo).recordsForSession(sessionId).catch(() => []) : [];
@@ -252,20 +263,26 @@ function Training() {
             else if (r) setMessage(rejectText(r));
           }}
           onStartRest={async (seconds) => {
-            const r = await run(() => service.startRest(sessionId, seconds));
+            if (!rest) return;
+            const r = await run(() => rest.startRest(sessionId, seconds));
             if (r?.status === 'rejected') setMessage(rejectText(r));
+            else if (r && restNote(r.value.notification)) setMessage(restNote(r.value.notification).trim());
           }}
           onClearRest={async () => {
-            await run(() => service.clearRest(sessionId));
+            await run(() => (rest ? rest.clearRest(sessionId) : service.clearRest(sessionId)));
           }}
           onRestCheckpoint={async (rollback) => {
             // Periodic high-water mark: written directly, no screen reload. A detected
             // backwards clock change is persisted and the screen reloaded once.
-            if (rollback) await act(() => service.checkpointRest(sessionId, true));
+            if (rollback) {
+              // An uncertain timer never fires a notification at a guessed time.
+              const r = await act(() => service.checkpointRest(sessionId, true));
+              if (rest && r && typeof r === 'object' && 'status' in r && r.status === 'ok' && 'value' in r) await rest.sync(r.value as WorkoutSession);
+            }
             else await service.checkpointRest(sessionId).catch(() => undefined);
           }}
           onAbandon={async () => {
-            const r = await run(() => service.abandonWorkout(sessionId));
+            const r = await run(() => (rest ? rest.abandonWorkout(sessionId) : service.abandonWorkout(sessionId)));
             setMessage(r?.status === 'ok' ? 'Antrenman bırakıldı. Kaydedilen setler saklandı; ceza veya borç yok.' : r ? rejectText(r) : null);
           }}
         />

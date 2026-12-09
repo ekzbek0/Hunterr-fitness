@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { MIGRATIONS } from '@/data/sqlite/migrations';
 import { createSqliteRepository } from '@/data/sqlite/sqlite-repository';
-import { DEFAULT_COACH, DEFAULT_GAME, DEFAULT_NUTRITION } from '@/data/types';
+import { DEFAULT_COACH, DEFAULT_GAME, DEFAULT_NUTRITION, DEFAULT_REST } from '@/data/types';
 
 import type { AvciRepository, BackupData } from '@/data/types';
 import { backupChecksum, BACKUP_VERSION, parseBackupText } from '@/domain/backup/format';
@@ -176,6 +176,8 @@ describe.each(backends)('coach service ($name)', (backend) => {
     delete (v1data.settings as Record<string, unknown>).coach;
     delete (v1data.settings as Record<string, unknown>).nutrition;
     delete (v1data.settings as Record<string, unknown>).game;
+    delete (v1data.settings as Record<string, unknown>).rest;
+    delete ((v1data.settings as Record<string, unknown>).reminders as Record<string, unknown>).weeklyReview;
     const v1 = JSON.stringify({ ...env, version: 1, checksum: backupChecksum(v1data as unknown as BackupData), data: v1data });
     const parsed = parseBackupText(v1);
     expect(parsed.ok).toBe(true);
@@ -215,10 +217,11 @@ describe('SQLite v4 (M3) -> latest (Koç + Beslenme)', () => {
     expect(await repo.transaction((tx) => tx.listHealthMarkers())).toEqual([]);
     expect(await repo.transaction((tx) => tx.getSettings())).toEqual({
       speechEnabled: false,
-      reminders: { enabled: true, times: ['07:30'] },
+      reminders: { enabled: true, times: ['07:30'], weeklyReview: false },
       coach: DEFAULT_COACH,
       nutrition: DEFAULT_NUTRITION,
       game: DEFAULT_GAME,
+      rest: DEFAULT_REST,
     });
     expect(await repo.transaction((tx) => tx.listMeals('2000-01-01', '2100-01-01'))).toEqual([]);
     await repo.close();

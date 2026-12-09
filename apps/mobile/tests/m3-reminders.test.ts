@@ -189,7 +189,7 @@ describe.each(backends)('reminder service ($name)', (backend) => {
     const r = await reminders.save({ enabled: true, times: ['18:00'] });
     expect(r).toEqual({ state: 'permission-denied', permission: 'denied' });
     expect(sched.list()).toEqual([]);
-    expect((await reminders.status()).settings).toEqual({ enabled: true, times: ['18:00'] });
+    expect((await reminders.status()).settings).toEqual({ enabled: true, times: ['18:00'], weeklyReview: false });
     // Not asked again on every reconcile; the rest of the app is unaffected.
     await reminders.reconcile();
     expect(sched.requests).toBe(1);

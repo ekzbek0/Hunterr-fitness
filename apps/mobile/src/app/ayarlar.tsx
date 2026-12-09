@@ -9,7 +9,7 @@ import { BackupService } from '@/services/backup-service';
 import { useAvci } from '@/ui/avci-context';
 import { BackupPanel } from '@/ui/backup-panel';
 import { StreakSettings } from '@/ui/game-cards';
-import { ReminderSettings, SpeechSettings } from '@/ui/settings/m3-settings';
+import { ReminderSettings, RestSettings, SpeechSettings } from '@/ui/settings/m3-settings';
 import { Button, Card, Chip, Screen, StorageGate, T } from '@/ui/components';
 import { C } from '@/ui/theme';
 
@@ -62,6 +62,7 @@ function Settings() {
       {!broken && <SpeechSettings />}
       {!broken && profile && <StreakSettings />}
       {!broken && profile && <ReminderSettings />}
+      {!broken && profile && <RestSettings />}
       <DataSection timezone={profile ? (snapshot?.today?.timezone ?? profile.timezone) : undefined} />
     </Screen>
   );

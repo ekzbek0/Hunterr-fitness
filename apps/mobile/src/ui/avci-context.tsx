@@ -7,6 +7,7 @@ import { sweepBackupTemp } from '@/platform/backup-file';
 import { createReminderScheduler } from '@/platform/reminder-scheduler';
 import { AvciService, type CompletionResult, type TodaySnapshot } from '@/services/avci-service';
 import { ReminderService, type ReminderSyncResult } from '@/services/reminder-service';
+import { RestService } from '@/services/rest-service';
 
 interface AvciContextValue {
   status: 'loading' | 'ready' | 'error';
@@ -19,6 +20,8 @@ interface AvciContextValue {
   repo: AvciRepository | null;
   /** M3 local reminders; reconciled after every reload (open, foreground, any change). */
   reminders: ReminderService | null;
+  /** Rest timer with the optional rest-end notification (same device scheduler as reminders). */
+  rest: RestService | null;
   /** Result of the latest reminder reconciliation, for an honest status line. */
   reminderSync: ReminderSyncResult | null;
   refresh(): Promise<void>;
@@ -35,6 +38,8 @@ export function AvciProvider({ children }: { children: ReactNode }) {
   const [reminders, setReminders] = useState<ReminderService | null>(null);
   const [reminderSync, setReminderSync] = useState<ReminderSyncResult | null>(null);
   const remindersRef = useRef<ReminderService | null>(null);
+  const restRef = useRef<RestService | null>(null);
+  const [rest, setRest] = useState<RestService | null>(null);
   const [snapshot, setSnapshot] = useState<TodaySnapshot | null>(null);
   const [status, setStatus] = useState<AvciContextValue['status']>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -58,12 +63,17 @@ export function AvciProvider({ children }: { children: ReactNode }) {
         const r = await openRef.current;
         const svc = serviceRef.current ?? new AvciService(r);
         serviceRef.current = svc;
-        const rem = remindersRef.current ?? new ReminderService(r, createReminderScheduler());
-        remindersRef.current = rem;
+        if (!remindersRef.current) {
+          const scheduler = createReminderScheduler();
+          remindersRef.current = new ReminderService(r, scheduler);
+          restRef.current = new RestService(r, scheduler);
+        }
+        const rem = remindersRef.current;
         if (cancelled) return;
         setService(svc);
         setRepo(r);
         setReminders(rem);
+        setRest(restRef.current);
         const snap = await svc.loadToday();
         if (cancelled) return;
         void rem.reconcile().then((res) => !cancelled && setReminderSync(res));
@@ -122,11 +132,11 @@ export function AvciProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AvciContextValue>(
-    () => ({ status, error, snapshot, dataVersion, service, repo, reminders, reminderSync, refresh, act, retry: () => {
+    () => ({ status, error, snapshot, dataVersion, service, repo, reminders, rest, reminderSync, refresh, act, retry: () => {
         setStatus('loading');
         setAttempt((n) => n + 1);
       } }),
-    [status, error, snapshot, dataVersion, service, repo, reminders, reminderSync, refresh, act],
+    [status, error, snapshot, dataVersion, service, repo, reminders, rest, reminderSync, refresh, act],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

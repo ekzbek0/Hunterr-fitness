@@ -3,6 +3,8 @@
 // Nothing here talks to a server: no push token is requested.
 import * as Notifications from 'expo-notifications';
 
+import { REST_ID_PREFIX } from '@/domain/reminders/rest';
+
 import { REMINDER_ID_PREFIX, type ReminderPermission, type ReminderScheduler } from './reminder-types';
 
 let handlerSet = false;
@@ -45,8 +47,10 @@ export function createReminderScheduler(): ReminderScheduler {
       });
     },
     cancel: (id) => Notifications.cancelScheduledNotificationAsync(id),
+    // Daily reminders and the rest-end notification (avcirest-…): every AVCI request.
     cancelAll: async () => {
-      for (const id of await ids()) await Notifications.cancelScheduledNotificationAsync(id);
+      const all = (await Notifications.getAllScheduledNotificationsAsync()).map((r) => r.identifier);
+      for (const id of all) if (id.startsWith(REMINDER_ID_PREFIX) || id.startsWith(REST_ID_PREFIX)) await Notifications.cancelScheduledNotificationAsync(id);
     },
     // Every notification of this app is an AVCI reminder (no push), so all delivered ones are ours.
     clearDelivered: () => Notifications.dismissAllNotificationsAsync(),

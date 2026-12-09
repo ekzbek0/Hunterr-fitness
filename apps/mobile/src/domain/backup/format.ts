@@ -4,7 +4,7 @@
  * every check (size, JSON, format, version, checksum, full data validation)
  * before the caller may write anything. Pure: the time is passed in.
  */
-import { DEFAULT_COACH, DEFAULT_GAME, DEFAULT_NUTRITION, type BackupData } from '@/data/types';
+import { DEFAULT_COACH, DEFAULT_GAME, DEFAULT_NUTRITION, DEFAULT_REST, type BackupData } from '@/data/types';
 
 import { canonicalJson } from './canonical-json';
 import { sha256Hex } from './sha256';
@@ -148,7 +148,7 @@ function upgradeBackupData(data: Record<string, unknown>, version: number, list:
     }
   }
   const settings = data.settings;
-  for (const k of ['coach', 'nutrition', 'game']) {
+  for (const k of ['coach', 'nutrition', 'game', 'rest']) {
     if (isRec(settings) && k in settings) {
       list.add('structure', `settings.${k}`, `Sürüm 1 yedekte bu alan olamaz: "settings.${k}".`);
       return null;
@@ -158,6 +158,16 @@ function upgradeBackupData(data: Record<string, unknown>, version: number, list:
     ...data,
     healthMarkers: [],
     meals: [],
-    settings: isRec(settings) ? { ...settings, coach: structuredClone(DEFAULT_COACH), nutrition: structuredClone(DEFAULT_NUTRITION), game: structuredClone(DEFAULT_GAME) } : settings,
+    settings: isRec(settings)
+      ? {
+          ...settings,
+          coach: structuredClone(DEFAULT_COACH),
+          nutrition: structuredClone(DEFAULT_NUTRITION),
+          game: structuredClone(DEFAULT_GAME),
+          rest: structuredClone(DEFAULT_REST),
+          // v1 reminders had no weekly-review switch: off, as before.
+          reminders: isRec(settings.reminders) && !('weeklyReview' in settings.reminders) ? { ...settings.reminders, weeklyReview: false } : settings.reminders,
+        }
+      : settings,
   };
 }

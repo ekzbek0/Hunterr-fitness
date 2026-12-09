@@ -65,7 +65,7 @@ export class ReminderService {
    * denied, so reminders start working once the user allows them in iOS
    * Settings; until then nothing is scheduled and the app works normally.
    */
-  async save(input: { enabled: boolean; times: readonly string[] }): Promise<ReminderSyncResult> {
+  async save(input: { enabled: boolean; times: readonly string[]; weeklyReview?: boolean }): Promise<ReminderSyncResult> {
     let times: string[];
     try {
       times = normalizeReminderTimes(input.times);
@@ -75,7 +75,7 @@ export class ReminderService {
     if (input.enabled && times.length === 0) return { state: 'error', message: 'En az bir saat seç.' };
     await this.repo.transaction(async (tx) => {
       const s = await tx.getSettings();
-      await tx.putSettings({ ...s, reminders: { enabled: input.enabled, times } });
+      await tx.putSettings({ ...s, reminders: { enabled: input.enabled, times, weeklyReview: input.weeklyReview ?? s.reminders.weeklyReview } });
     });
     if (input.enabled && this.scheduler.supported) {
       try {
@@ -120,7 +120,14 @@ export class ReminderService {
         await this.scheduler.cancelAll();
         return { state: 'permission-denied', permission };
       }
-      const desired = planReminders({ now, timeZone, times: settings.reminders.times, days, resolvedDates: resolved });
+      const desired = planReminders({
+        now,
+        timeZone,
+        times: settings.reminders.times,
+        days,
+        resolvedDates: resolved,
+        weeklyReview: settings.reminders.weeklyReview,
+      });
       const diff = diffReminders(desired, await this.scheduler.listScheduledIds());
       for (const id of diff.cancel) await this.scheduler.cancel(id);
       for (const r of diff.schedule) await this.scheduler.schedule(r);

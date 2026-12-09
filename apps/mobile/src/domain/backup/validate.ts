@@ -26,7 +26,7 @@ import { EQUIPMENT, validateTrainingProfile, type TrainingProfileInput } from '@
 import { LIMITS, ProgramError, validateProgram, type Program } from '@/domain/training/program';
 import { validateIncrement } from '@/domain/training/progression';
 import { validateCheckin, type CheckinInput } from '@/domain/training/readiness';
-import { REST_LIMITS } from '@/domain/training/rest';
+import { REST_LIMITS, REST_PRESETS_S } from '@/domain/training/rest';
 import { scheduleSlotId, weekStartOf } from '@/domain/training/schedule';
 import { validateSet, type SetInput } from '@/domain/training/workout';
 
@@ -203,12 +203,13 @@ const KEYS = {
   increment: ['key', 'unit', 'value'],
   equipmentIncrement: ['key', 'unit', 'value', 'confirmedAt'],
   measurement: ['id', 'type', 'value', 'unit', 'measuredOn', 'recordedAt', 'deletedAt'],
-  settings: ['speechEnabled', 'reminders', 'coach', 'nutrition', 'game'],
+  settings: ['speechEnabled', 'reminders', 'coach', 'nutrition', 'game', 'rest'],
+  rest: ['notify', 'autoStart', 'seconds'],
   game: ['showStreaks'],
   nutrition: ['goal', 'targets'],
   targets: ['kcal', 'proteinG', 'carbsG', 'fatG'],
   meal: ['id', 'localDate', 'name', 'kcal', 'proteinG', 'carbsG', 'fatG', 'recordedAt'],
-  reminders: ['enabled', 'times'],
+  reminders: ['enabled', 'times', 'weeklyReview'],
   coach: ['pplStartedOn', 'declaredUse', 'nextLabDue', 'supplements', 'tierReached', 'tierReachedOn'],
   healthMarker: ['id', 'type', 'value', 'secondary', 'refLow', 'refHigh', 'measuredOn', 'recordedAt'],
 } as const;
@@ -655,9 +656,16 @@ function checkSettings(out: IssueList, v: unknown) {
   checkNutrition(out, f.rec.nutrition);
   const game = record(out, f.rec.game, 'settings.game', KEYS.game);
   if (game) game.bool('showStreaks');
+  const rest = record(out, f.rec.rest, 'settings.rest', KEYS.rest);
+  if (rest) {
+    rest.bool('notify');
+    rest.bool('autoStart');
+    rest.rule((REST_PRESETS_S as readonly unknown[]).includes(rest.rec.seconds), 'seconds', `şunlardan biri olmalı: ${REST_PRESETS_S.join(', ')}`);
+  }
   const rem = record(out, f.rec.reminders, 'settings.reminders', KEYS.reminders);
   if (!rem) return;
   rem.bool('enabled');
+  rem.bool('weeklyReview');
   const t = rem.rec.times;
   rem.rule(
     Array.isArray(t) &&

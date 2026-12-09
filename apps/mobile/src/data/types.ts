@@ -270,21 +270,35 @@ export interface GameSettings {
 
 export const DEFAULT_GAME: GameSettings = { showStreaks: true };
 
+/** Rest timer preferences. Durations are user choices, never a prescription. */
+export interface RestSettings {
+  /** Local notification when the rest ends (asks permission when turned on). */
+  notify: boolean;
+  /** Start the rest timer after each logged work set. */
+  autoStart: boolean;
+  /** One of REST_PRESETS_S. */
+  seconds: number;
+}
+
+export const DEFAULT_REST: RestSettings = { notify: false, autoStart: false, seconds: 90 };
+
 /** M3: local preferences. Reminders and speech are off until the user turns them on. */
 export interface AppSettings {
   speechEnabled: boolean;
-  reminders: { enabled: boolean; times: string[] };
+  reminders: { enabled: boolean; times: string[]; weeklyReview: boolean };
   coach: CoachSettings;
   nutrition: NutritionSettings;
   game: GameSettings;
+  rest: RestSettings;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   speechEnabled: true,
-  reminders: { enabled: false, times: [] },
+  reminders: { enabled: false, times: [], weeklyReview: false },
   coach: DEFAULT_COACH,
   nutrition: DEFAULT_NUTRITION,
   game: DEFAULT_GAME,
+  rest: DEFAULT_REST,
 };
 
 /**
@@ -302,6 +316,8 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
     coach: { ...d.coach, ...(r.coach ?? {}) },
     nutrition: { ...d.nutrition, ...(r.nutrition ?? {}) },
     game: { ...d.game, ...(r.game ?? {}) },
+    rest: { ...d.rest, ...(r.rest ?? {}) },
+    reminders: { ...d.reminders, ...(r.reminders ?? {}) },
   };
 }
 

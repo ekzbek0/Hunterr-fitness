@@ -10,6 +10,7 @@
  * instant and the text, so changed content gets a new id and the old one is
  * cancelled. One date+time can never be scheduled twice.
  */
+import { weekdayOf } from '@/domain/training/schedule';
 import { REMINDER_ID_PREFIX, type ScheduledReminder } from '@/platform/reminder-types';
 
 export const MAX_REMINDER_TIMES = 3;
@@ -99,7 +100,14 @@ export interface ReminderPlanInput {
   /** Dates whose daily core is already resolved: no reminder needed. */
   resolvedDates?: readonly string[];
   horizonDays?: number;
+  /** Adds a weekly-review reminder on each Sunday, at the earliest reminder time. */
+  weeklyReview?: boolean;
 }
+
+const WEEKLY_REVIEW_TEXT = {
+  title: 'AVCI · Haftalık değerlendirme',
+  body: 'Haftalık değerlendirme zamanı: haftana bak; yük önerilerini yalnız sen onaylarsın.',
+};
 
 export function planReminders(input: ReminderPlanInput): ScheduledReminder[] {
   const times = normalizeReminderTimes(input.times);
@@ -117,6 +125,19 @@ export function planReminders(input: ReminderPlanInput): ScheduledReminder[] {
         id: `${REMINDER_ID_PREFIX}${day.date}-${t.replace(':', '')}-${fnv1a(`${fireAt}|${text.title}|${text.body}`)}`,
         fireAt,
         ...text,
+      });
+    }
+  }
+  if (input.weeklyReview && times.length > 0) {
+    for (const day of [...input.days].sort((a, b) => a.date.localeCompare(b.date)).slice(0, horizon)) {
+      if (weekdayOf(day.date) !== 6) continue;
+      const at = zonedInstant(day.date, times[0], input.timeZone);
+      if (!at || at.getTime() <= input.now.getTime()) continue;
+      const fireAt = at.toISOString();
+      out.push({
+        id: `${REMINDER_ID_PREFIX}${day.date}-wr-${fnv1a(`${fireAt}|${WEEKLY_REVIEW_TEXT.title}|${WEEKLY_REVIEW_TEXT.body}`)}`,
+        fireAt,
+        ...WEEKLY_REVIEW_TEXT,
       });
     }
   }
