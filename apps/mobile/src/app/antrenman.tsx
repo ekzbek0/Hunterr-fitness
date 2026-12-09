@@ -5,9 +5,11 @@ import type { Program, ProgramChange } from '@/domain/training/program';
 import type { ScheduleConflict } from '@/domain/training/schedule';
 import type { SetInput } from '@/domain/training/workout';
 import type { CompletionResult, TrainingResult, TrainingSnapshot, WeeklyReviewSnapshot } from '@/services/avci-service';
+import { ProgressService } from '@/services/progress-service';
 import { useAvci } from '@/ui/avci-context';
 import { Button, Card, Screen, StorageGate, T } from '@/ui/components';
-import { describeConflict, PROGRAM_ERROR_LABELS, REASON_LABELS, TRAINING_REJECT_LABELS } from '@/ui/labels';
+import { describeConflict, exerciseName, PROGRAM_ERROR_LABELS, REASON_LABELS, TRAINING_REJECT_LABELS } from '@/ui/labels';
+import { recordText } from '@/ui/progress/records-view';
 import { C } from '@/ui/theme';
 import { TrainingProfileForm } from '@/ui/training/profile-form';
 import { ExposureNote, ProgramEditor, ProposalPreview } from '@/ui/training/program-views';
@@ -52,7 +54,7 @@ function rewardText(reward: CompletionResult): string {
 }
 
 function Training() {
-  const { service, dataVersion, act } = useAvci();
+  const { service, dataVersion, act, repo } = useAvci();
   const [snap, setSnap] = useState<TrainingSnapshot | null>(null);
   const [mode, setMode] = useState<Mode>('main');
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -241,7 +243,12 @@ function Training() {
           }}
           onFinish={async () => {
             const r = await run(() => service.finishWorkout(sessionId));
-            if (r?.status === 'ok') setMessage(rewardText(r.value.reward));
+            if (r?.status === 'ok') {
+              // Records are derived from the finished log; a read failure only hides the note.
+              const records = repo ? await new ProgressService(repo).recordsForSession(sessionId).catch(() => []) : [];
+              const note = records.map((e) => `🏆 Yeni rekor: ${exerciseName(e.exerciseId)} ${recordText(e)}`).join('\n');
+              setMessage(note ? `${rewardText(r.value.reward)}\n${note}` : rewardText(r.value.reward));
+            }
             else if (r) setMessage(rejectText(r));
           }}
           onStartRest={async (seconds) => {

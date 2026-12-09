@@ -7,12 +7,14 @@ import {
   type AddMeasurementResult,
   type DeleteMeasurementResult,
   type ProgressSnapshot,
+  RECENT_RECORD_DAYS,
 } from '@/services/progress-service';
 import { useAvci } from '@/ui/avci-context';
 import { Button, Card, Screen, StorageGate, T } from '@/ui/components';
 import { ContinuityGrid } from '@/ui/progress/continuity-grid';
 import { ExerciseCharts } from '@/ui/progress/exercise-charts';
 import { MeasurementsSection } from '@/ui/progress/measurements-view';
+import { RecordsSection, WeeklySetsSection } from '@/ui/progress/records-view';
 import { WorkoutHistory } from '@/ui/progress/workout-history';
 import { C, S } from '@/ui/theme';
 
@@ -126,6 +128,8 @@ function Progress() {
         </Card>
       )}
       <ContinuityGrid view={snap.continuity} />
+      <RecordsSection records={snap.records} recent={snap.recentRecords} recentDays={RECENT_RECORD_DAYS} />
+      <WeeklySetsSection weeks={snap.weeklySets} />
       <ExerciseCharts series={snap.series} />
       <WorkoutHistory history={snap.history} />
       <MeasurementsSection

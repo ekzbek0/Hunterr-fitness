@@ -62,7 +62,7 @@ function Coach() {
         if (r.status === 'ok') {
           setSnap(r.value);
           setError(null);
-          if (r.value.tier.promoted) setMessage(`Yeni kademe: ${tierName(r.value.tier.reached)}. Rozet Karakter ekranında.`);
+          if (r.value.tier.promoted) setMessage(`Yeni kademe: ${tierName(r.value.tier.reached)}. Nişanı Karakter ekranında.`);
         } else setError(TRAINING_REJECT_LABELS[r.reason] ?? 'Koç yüklenemedi.');
       })
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));

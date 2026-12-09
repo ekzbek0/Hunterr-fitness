@@ -2,6 +2,7 @@ import { Text, View } from 'react-native';
 
 import { avatarFor, badgesFor, nextBadge } from '@/domain/game/cosmetics';
 import { MAX_LEVEL, multiplierLabel, xpForLevel, type MultiplierHalves } from '@/domain/game/economy';
+import { AchievementsCard } from '@/ui/achievements-card';
 import { useAvci } from '@/ui/avci-context';
 import { AvatarEmblem, BadgeList } from '@/ui/avatar';
 import { Card, Screen, StorageGate, T, XpBar } from '@/ui/components';
@@ -63,8 +64,9 @@ function Character() {
         )}
         <BadgeList badges={badges} />
       </Card>
+      <AchievementsCard />
       <Text style={T.muted}>
-        Avatar, rütbe ve rozetler yalnızca görünümdür; antrenman yükünü, güvenlik uyarılarını veya öğretici
+        Avatar, rütbe, rozetler, kademe nişanları ve başarımlar yalnızca görünümdür; antrenman yükünü, güvenlik uyarılarını veya öğretici
         içerikleri değiştirmez.
       </Text>
 

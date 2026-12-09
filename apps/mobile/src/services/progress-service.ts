@@ -15,6 +15,8 @@ import {
   type MeasurementGroup,
   type MeasurementValidation,
 } from '@/domain/progress/measurements';
+import { achievementsFor, type Achievement } from '@/domain/game/achievements';
+import { bestRecords, recordEvents, weeklyWorkSets, type ExerciseRecord, type RecordEvent, type WeekSets } from '@/domain/progress/records';
 import { buildExerciseSeries, type ExerciseSeries } from '@/domain/progress/series';
 import { addDays } from '@/domain/training/schedule';
 import { summarizeSets } from '@/domain/training/workout';
@@ -22,6 +24,10 @@ import { systemClock, type Clock } from '@/services/avci-service';
 
 /** Finished sessions considered for charts and history. */
 export const PROGRESS_SESSION_LIMIT = 500;
+/** Records shown as "recent" (days, including today). */
+export const RECENT_RECORD_DAYS = 28;
+/** Weeks in the weekly work-set chart. */
+export const WEEKLY_SETS_WEEKS = 8;
 
 export interface HistoryExercise {
   exerciseId: string;
@@ -53,6 +59,13 @@ export interface ProgressSnapshot {
   /** Live measurements, newest first (tombstoned entries are excluded). */
   measurements: Measurement[];
   measurementGroups: MeasurementGroup[];
+  /** Current best per exercise series (derived, never stored). */
+  records: ExerciseRecord[];
+  /** Records of the last RECENT_RECORD_DAYS days, newest first. */
+  recentRecords: RecordEvent[];
+  weeklySets: WeekSets[];
+  /** Cosmetic only: never grant XP or change training. */
+  achievements: Achievement[];
 }
 
 export type AddMeasurementResult =
@@ -102,8 +115,34 @@ export class ProgressService {
       const measurements = measurementGroups
         .flatMap((g) => g.entries)
         .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn) || b.recordedAt.localeCompare(a.recordedAt));
-      return { hasProfile: profile !== null, today, history, series, continuity, measurements, measurementGroups };
+      const events = recordEvents(series);
+      const since = addDays(today, -(RECENT_RECORD_DAYS - 1));
+      const settings = await tx.getSettings();
+      return {
+        hasProfile: profile !== null,
+        today,
+        history,
+        series,
+        continuity,
+        measurements,
+        measurementGroups,
+        records: bestRecords(series),
+        recentRecords: events.filter((e) => e.date >= since).reverse(),
+        weeklySets: weeklyWorkSets(history, today, WEEKLY_SETS_WEEKS),
+        achievements: achievementsFor({ recordCount: events.length, tierReached: settings.coach.tierReached }),
+      };
     });
+  }
+
+  /** Records set on the date of a finished session (for the finish message). */
+  async recordsForSession(sessionId: string): Promise<RecordEvent[]> {
+    const p = await this.loadProgress();
+    const entry = p.history.find((h) => h.sessionId === sessionId);
+    if (!entry) return [];
+    const keys = new Set(
+      p.series.filter((s) => s.points.some((pt) => pt.date === entry.date && pt.sessionIds.includes(sessionId))).map((s) => s.key),
+    );
+    return recordEvents(p.series).filter((e) => e.date === entry.date && keys.has(e.seriesKey));
   }
 
   async addMeasurement(input: MeasurementFormInput): Promise<AddMeasurementResult> {
