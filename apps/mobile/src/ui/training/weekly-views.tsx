@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 
 import type { ProgressionProposal } from '@/data/types';
 import { INCREMENT_KEYS, type IncrementKey } from '@/domain/training/catalog';
-import type { ProgressionDecision } from '@/domain/training/progression';
+import { incrementCapHundredths, type ProgressionDecision } from '@/domain/training/progression';
 import { parseDecimal, type LoadUnit } from '@/domain/training/workout';
 import type { WeeklyReviewSnapshot } from '@/services/avci-service';
 import { Button, Card, Chip, Field, T, ToggleChip } from '@/ui/components';
@@ -63,6 +63,7 @@ function ProposalCard({
   }
   const pct = (p.percentHundredths / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
   const reps = `${p.before.sets} set × ${p.before.repMin}–${p.before.repMax} tekrar`;
+  const cap = (incrementCapHundredths(p.before.repMin, p.before.repMax) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
   return (
     <Card accent={p.status === 'pending' ? C.accent : C.border}>
       <View testID="proposal-card" style={{ gap: 8 }}>
@@ -72,7 +73,7 @@ function ProposalCard({
         <Text style={T.body}>
           Son iki karşılaştırılabilir seansta planlanan tüm çalışma setleri üst sınıra ({p.before.repMax} tekrar) ulaştı ve
           her sette RIR en az 2 idi; seanslar 14 gün içinde, ağrı/hastalık bildirimi yok. Doğruladığın en küçük artış{' '}
-          {fmtLoad(p.increment.value)} {p.increment.unit} = mevcut yükün %{pct}’i (sınır %5).
+          {fmtLoad(p.increment.value)} {p.increment.unit} = mevcut yükün %{pct}’i (bu tekrar aralığı için sınır %{cap}).
         </Text>
         <Text style={T.label}>Önce / sonra</Text>
         <Text style={T.body} testID="proposal-before">
@@ -197,7 +198,7 @@ export function WeeklyReviewView({
 
       <Text style={T.muted} testID="rules-disclaimer">
         Öneriler sabit ürün varsayımlarıyla hesaplanır (son iki karşılaştırılabilir seans, RIR ≥ 2, 14 gün güncellik, artış en
-        fazla %5). Bunlar doğrulanmış bir tıbbi algoritma değildir. Program sen onaylamadan değişmez.
+        fazla %5; geniş tekrar aralığında tekrar sıfırlamayla en fazla %15). Bunlar doğrulanmış bir tıbbi algoritma değildir. Program sen onaylamadan değişmez.
       </Text>
       {!review.checkinToday && (
         <Card accent={C.warning}>

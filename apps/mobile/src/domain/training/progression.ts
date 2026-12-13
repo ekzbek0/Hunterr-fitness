@@ -4,7 +4,8 @@
  * service turns an `increase` into a proposal the user must accept.
  *
  * Every threshold here is a configurable PRODUCT HYPOTHESIS (14-day recency
- * and gap gate, RIR >= 2, +5% cap, two sessions at the top of the range).
+ * and gap gate, RIR >= 2, the rep-range-aware increment cap, two sessions at
+ * the top of the range).
  * None of it is a validated medical algorithm, and the UI must say so.
  * Never imports XP/rank.
  */
@@ -19,9 +20,34 @@ export const PROGRESSION_RULES = {
   /** Gap between the two compared sessions must not exceed this. */
   maxGapDays: 14,
   minRir: 2,
-  /** Increment may be at most this percentage of the current load. */
+  /** An increment of at most this percentage of the current load is always allowed. */
   capPercent: 5,
+  /** Hard ceiling of the rep-reset cap (percent), whatever the rep range. */
+  maxCapPercent: 15,
+  /** Epley constant: estimated 1RM = load * (1 + reps / 30). */
+  epleyDivisor: 30,
 } as const;
+
+/**
+ * Largest allowed increment for a rep range, in hundredths of a percent of the
+ * current load (e.g. 1000 = 10%).
+ *
+ * Double progression resets reps to the bottom of the range after a load
+ * increase. The Epley estimate says the new load at repMin (same RIR) is no
+ * harder than the old load at repMax while
+ *   increment / load <= (repMax - repMin) / (30 + repMin + RIR).
+ * That gives 6-8: 5.26%, 8-12: 10%, 10-15: 11.9%. The flat 5% stays as the
+ * floor and 15% as the ceiling. Without this, a 1 kg dumbbell step on a 16 kg
+ * dumbbell (6.25%) or a 5 kg cable plate on 40 kg could never be proposed and
+ * the exercise would stay at the same load forever. A product hypothesis built
+ * on a population estimate, not an individual prescription.
+ */
+export function incrementCapHundredths(repMin: number, repMax: number): number {
+  const r = PROGRESSION_RULES;
+  const span = Math.max(0, repMax - repMin);
+  const rangeCap = Math.floor((span * 10000) / (r.epleyDivisor + repMin + r.minRir));
+  return Math.min(r.maxCapPercent * 100, Math.max(r.capPercent * 100, rangeCap));
+}
 
 export interface EvidenceSet {
   kind: SetKind;
@@ -215,8 +241,10 @@ export function evaluateProgression(input: ProgressionInput): ProgressionDecisio
   const key = incrementKeyFor(ex);
   const inc = key ? input.increments.find((i) => i.key === key && i.unit === unit && i.value > 0) : undefined;
   if (!key || !inc) return hold(['increment-unconfirmed']);
-  // Integer comparison: increment <= 5% of load  <=>  inc*100 <= load*5.
-  if (cents(inc.value) * 100 > cents(load) * PROGRESSION_RULES.capPercent) return hold(['increment-over-cap']);
+  // Integer comparison: increment <= cap% of load  <=>  inc*10000 <= load*capHundredths.
+  if (cents(inc.value) * 10000 > cents(load) * incrementCapHundredths(current.repMin, current.repMax)) {
+    return hold(['increment-over-cap']);
+  }
 
   const before: LoadPrescription = {
     load,

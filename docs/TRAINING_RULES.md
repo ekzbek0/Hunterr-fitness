@@ -43,8 +43,13 @@ Only consider the latest TWO comparable complete sessions for the same
 exercise series, with all planned work sets reaching the upper rep target,
 RIR >=2 in every work set, no pain/illness/recovery blocker and confirmed
 technique comparability. Missing RIR means insufficient evidence.
-Propose only the smallest available equipment increment and at most +5% of
-the existing load. If the smallest increment exceeds the cap, preserve load;
+Propose only the smallest available equipment increment. The cap depends on
+the rep range, because double progression restarts reps at the bottom of the
+range after an increase: increment / load <= (repMax - repMin) / (30 + repMin
++ 2) (Epley estimate at RIR 2), never below 5% and never above 15%. Examples:
+6-8 -> 5.26%, 8-12 -> 10%, 10-15 -> 11.9%. A flat 5% left light dumbbell and
+cable work (1 kg on 16 kg = 6.25%, 5 kg on 40 kg = 12.5%) stuck at the same
+load forever. If the smallest increment exceeds the cap, preserve load;
 do not round up, add sets, or demand failure to earn progression.
 No automatic 1RM tests. No load progression for zero-load bodyweight exercises
 through division by zero: use a separately reviewed progression strategy later.
@@ -68,7 +73,12 @@ fallback. Offline rule logic remains fully available.
 
 ## Program frequency
 Allow import of the user's preferred 5-day PPLPP. State actual weekly muscle
-exposure accurately, including one leg session if that is the schedule. Offer
+exposure accurately, including one leg session if that is the schedule.
+The Koç PPL plan (template v2) shows direct weekly work sets and training days
+per primary muscle group before acceptance. A muscle group trained once a week
+gets 3 sets per exercise instead of 2 (3-day PPL: everything; 5-day PPLPP: the
+legs day). Compounds 6-8 reps, isolation 8-12 reps; under 45-minute sessions
+keep the first 4 slots of each day. Offer
 a reviewed alternative if two exposures are desired. No forced daily anime
 challenge such as 100 pushups/situps/squats + 10km regardless of baseline.
 

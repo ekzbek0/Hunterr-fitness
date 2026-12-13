@@ -8,6 +8,7 @@ import { SUPPLEMENTS, type SupplementId } from '@/domain/coach/supplements';
 import { tierName } from '@/domain/coach/tier';
 import type { Program, ProgramChange } from '@/domain/training/program';
 import type { ScheduleConflict } from '@/domain/training/schedule';
+import { weeklyMuscleVolume } from '@/domain/training/volume';
 import { parseDecimal } from '@/domain/training/workout';
 import { CoachService, type CoachSnapshot } from '@/services/coach-service';
 import { useAvci } from '@/ui/avci-context';
@@ -23,7 +24,16 @@ import {
   RECOMMENDATION_LABELS,
   TIER_MISSING_LABELS,
 } from '@/ui/coach/coach-labels';
-import { describeChange, describeConflict, exerciseName, formatDate, prescriptionText, TRAINING_REJECT_LABELS, WEEKDAY_SHORT } from '@/ui/labels';
+import {
+  describeChange,
+  describeConflict,
+  exerciseName,
+  formatDate,
+  MUSCLE_LABELS,
+  prescriptionText,
+  TRAINING_REJECT_LABELS,
+  WEEKDAY_SHORT,
+} from '@/ui/labels';
 import { C, S } from '@/ui/theme';
 
 export default function CoachScreen() {
@@ -219,16 +229,17 @@ function PplCard({ snap, busy, run, onMessage }: { snap: CoachSnapshot; busy: bo
       </Card>
     );
   }
-  const dayOk = snap.trainingDays === 3 || snap.trainingDays === 6;
+  const dayOk = snap.trainingDays === 3 || snap.trainingDays === 5 || snap.trainingDays === 6;
   return (
     <Card>
-      <Text style={T.h3}>İtiş · Çekiş · Bacak planı (2 × 6-8, ağır)</Text>
+      <Text style={T.h3}>İtiş · Çekiş · Bacak planı (2 set, ağır)</Text>
       <Text style={T.muted}>
-        Her harekette 2 çalışma seti, 6-8 tekrar, hedef RIR 2. Yük artışı önerisi yine haftalık değerlendirmede, iki sette de 8 tekrar ve RIR 2
-        ile gelir. 4 hafta yüklenme + 1 hafta deload rehberliği gösterilir; reçete kendiliğinden değişmez.
+        Çok eklemli hareketlerde 2 × 6-8, izole hareketlerde 2 × 8-12 tekrar, hedef RIR 2. Haftada bir kez çalışan kas grubuna 3. set eklenir
+        (3 gün: tüm hareketler; 5 gün: bacak günü). Yük artışı önerisi haftalık değerlendirmede, tüm setler aralığın üstüne RIR 2 ile ulaşınca
+        gelir. 4 hafta yüklenme + 1 hafta deload rehberliği gösterilir; reçete kendiliğinden değişmez.
         {snap.settings.pplStartedOn ? ` Plan başlangıcı: ${formatDate(snap.settings.pplStartedOn)}.` : ''}
       </Text>
-      {!dayOk && <Text style={[T.body, { color: C.warning }]}>Bu plan için 3 veya 6 antrenman günü seçmelisin (şu an {snap.trainingDays}).</Text>}
+      {!dayOk && <Text style={[T.body, { color: C.warning }]}>Bu plan için 3, 5 veya 6 antrenman günü seçmelisin (şu an {snap.trainingDays}).</Text>}
       {dayOk && !preview && (
         <Button
           label="PPL planını önizle"
@@ -256,6 +267,15 @@ function PplCard({ snap, busy, run, onMessage }: { snap: CoachSnapshot; busy: bo
               ))}
             </View>
           ))}
+          <Text style={T.label}>Haftalık doğrudan çalışma seti</Text>
+          <Text style={T.muted} testID="ppl-volume">
+            {weeklyMuscleVolume(preview.program)
+              .map((v) => `${MUSCLE_LABELS[v.muscle]} ${v.sets} set (${v.days}×)`)
+              .join(' · ')}
+          </Text>
+          {preview.program.days.length === 5 && (
+            <Text style={T.muted}>Bu dağılımda bacak haftada yalnız bir kez çalışır; iki kez istersen 6 gün seç.</Text>
+          )}
           {preview.substitutions.length > 0 && (
             <Text style={T.muted}>
               Ekipman/kısıt nedeniyle değişenler:{' '}

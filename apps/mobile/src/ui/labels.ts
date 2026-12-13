@@ -7,6 +7,7 @@ import type { Rank } from '@/domain/game/economy';
 import type { CoreResolution } from '@/domain/game/quests';
 import type { ReasonCode } from '@/domain/training/readiness';
 import type { ScheduleConflict } from '@/domain/training/schedule';
+import type { MuscleGroup } from '@/domain/training/volume';
 
 /** Original cosmetic titles; prestige only, never gates features. */
 export const RANK_TITLES: Record<Rank, string> = {
@@ -80,6 +81,21 @@ export const LIMITATION_LABELS: Record<Limitation, string> = {
   'wrist-loading': 'Bilek yüklenmesi yok',
 };
 export const WEEKDAY_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const;
+
+export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
+  chest: 'Göğüs',
+  back: 'Sırt',
+  'front-delts': 'Ön omuz',
+  'side-delts': 'Yan omuz',
+  'rear-delts': 'Arka omuz',
+  triceps: 'Arka kol (triceps)',
+  biceps: 'Pazı (biceps)',
+  quads: 'Ön bacak',
+  hamstrings: 'Arka bacak',
+  glutes: 'Kalça',
+  calves: 'Baldır',
+  core: 'Karın',
+};
 export const WEEKDAY_LONG = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
 
 export const LOAD_CONVENTION_LABELS: Record<LoadConvention, string> = {
@@ -210,7 +226,7 @@ export const HOLD_REASON_LABELS: Record<HoldReason, string> = {
   'session-safety-unknown': 'Seanslardan birinin gününde ağrı/hastalık “bilmiyorum”.',
   'bodyweight-zero-load': 'Ek yüksüz vücut ağırlığı hareketi: yük artışı hesaplanmaz.',
   'increment-unconfirmed': 'Bu ekipman ve birim için en küçük artışı henüz doğrulamadın.',
-  'increment-over-cap': 'En küçük artış mevcut yükün %5’inden büyük; yük korunur, yuvarlanmaz.',
+  'increment-over-cap': 'En küçük artış bu tekrar aralığı için izin verilen sınırdan büyük (6–8 tekrarda yaklaşık %5, 8–12 tekrarda %10); yük korunur, yuvarlanmaz. Daha küçük bir artış (ör. 0,5 kg) doğrulayabilirsin.',
   'already-at-target': 'Plandaki hedef yük zaten bu düzeyde.',
 };
 

@@ -2,6 +2,21 @@
 
 ## Status
 
+## 2026-12-13 / Antrenman programı v2 (ilerleme sınırı, PPL şablonu, haftalık hacim)
+
+Dal `claude/project-thread-8jy5os` (`claude/project-thread-p6fv8o` üstüne). Yalnız bu bulut
+ortamı (Linux, Node 22.23.5, npm 10.9.9); gerçek iPhone yok.
+
+- Yük artışı sınırı tekrar aralığına bağlı (6-8: %5,26; 8-12: %10; en az %5, en fazla %15).
+  Önce sabit %5 yüzünden hafif dambıl/kablo hareketleri hiç ilerleyemiyordu.
+- Koç PPL şablonu v2: çok eklemli 2 × 6-8, izole 2 × 8-12; 3 günde tüm hareketler 3 set;
+  5 gün = PPLPP (bacak günü 3 set); 45 dk altı seansta ilk 4 hareket.
+- Önizlemede kas grubu başına haftalık doğrudan set ve gün sayısı (`domain/training/volume.ts`).
+- Sonuçlar: `npm run typecheck` temiz, `npx vitest run` 519/519, `npx expo lint` temiz,
+  `npx expo export --platform web` başarılı, e2e `web-coach`, `web-m2`, `web-training` PASS.
+  Diğer e2e akışları bu turda çalıştırılmadı. `expo-doctor` ve `expo install --check`
+  ağ nedeniyle çalıştırılmadı.
+
 ## 2026-12-09 / Koç, beslenme, rekorlar, oyun katmanı, ölçüler+fotoğraf, dinlenme, yorum eklemeleri
 
 Dal `claude/project-thread-p6fv8o`. Yalnız bu bulut ortamı (Linux, Node 22.23.5,
