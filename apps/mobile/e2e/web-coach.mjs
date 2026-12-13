@@ -58,6 +58,8 @@ try {
   await page.getByTestId('ppl-preview').click();
   await page.getByText('Cmt · Bacak B').waitFor();
   check((await page.getByText('2 × 6–8').count()) > 0 || (await page.getByText(/2\s*×\s*6/).count()) > 0, 'preview shows 2 x 6-8 prescriptions');
+  check((await page.getByText(/2\s*×\s*8/).count()) > 0, 'preview shows 2 x 8-12 isolation prescriptions');
+  check(/Göğüs \d+ set/.test(await page.getByTestId('ppl-volume').innerText()), 'preview states weekly direct sets per muscle');
   if (shots) await page.screenshot({ path: `${shots}/koc-ppl.png`, fullPage: true });
   await page.getByTestId('ppl-accept').click();
   await page.getByText('PPL planı yeni program sürümü olarak kaydedildi.').waitFor();

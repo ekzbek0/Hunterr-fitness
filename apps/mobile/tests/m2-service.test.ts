@@ -367,8 +367,8 @@ describe.each(backends)('M1 fixes + M2 ($name)', (backend) => {
 
   it('no increase without check-in today, with a too-large increment, or with lb data and a kg increment', async () => {
     await setup();
-    await train('2026-11-09', [work(40), work(40), work(40)]);
-    await train('2026-11-13', [work(40), work(40), work(40)]);
+    await train('2026-11-09', [work(20), work(20), work(20)]);
+    await train('2026-11-13', [work(20), work(20), work(20)]);
     clock.set(morning('2026-11-14'));
     ok(await service.confirmIncrement('barbell', 'kg', 2.5));
     let review = ok(await service.loadWeeklyReview());

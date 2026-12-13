@@ -1,6 +1,10 @@
 /**
  * Koç "Antrenman Mimarı": the user's push/pull/legs A/B plan (2 heavy work
- * sets x 6-8 reps, RIR 2 baseline) mapped onto the catalog. Each slot lists
+ * sets, RIR 2 baseline) mapped onto the catalog. Template v2: compound slots
+ * stay 6-8 reps; isolation slots are 8-12 so double progression can use the
+ * smallest dumbbell/cable step (see incrementCapHundredths). Fewer weekly
+ * exposures get a third set (3 days: every exercise; 5 days: the single legs
+ * day) and sessions under 45 minutes keep the first 4 slots of each day. Each slot lists
  * preferred exercises; the first one the user's equipment and declared
  * limitations allow is used, otherwise another exercise of the same pattern.
  * Output is an ordinary Program: it goes through validateProgram, the preview
@@ -10,12 +14,39 @@ import { EXERCISES, exerciseById, isAvailable, type Pattern } from '@/domain/tra
 import type { TrainingProfileFacts } from '@/domain/training/profile';
 import { ProgramError, type PrescribedExercise, type Program, type ProgramDay } from '@/domain/training/program';
 
-export const PPL_TEMPLATE_VERSION = 1;
+export const PPL_TEMPLATE_VERSION = 2;
 export const PPL_DAY_IDS = ['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a', 'ppl-push-b', 'ppl-pull-b', 'ppl-legs-b'] as const;
 export type PplDayId = (typeof PPL_DAY_IDS)[number];
 
-/** Heavy 2x8: progression rules still need every set at 8 reps with RIR >= 2. */
+/** Heavy 2x6-8 for compounds: progression rules still need every set at 8 reps with RIR >= 2. */
 export const PPL_PRESCRIPTION = { sets: 2, repMin: 6, repMax: 8, targetRir: 2 } as const;
+/**
+ * Isolation work: still 2 sets and at least 8 reps, but a 4-rep span. With
+ * 6-8 a 1 kg step on a 10 kg lateral raise (10%) could never be proposed.
+ */
+export const PPL_ISOLATION_PRESCRIPTION = { sets: 2, repMin: 8, repMax: 12, targetRir: 2 } as const;
+
+/** Multi-joint patterns get the heavy compound prescription; everything else is isolation. */
+const COMPOUND_PATTERNS: readonly Pattern[] = ['horizontal-push', 'vertical-push', 'horizontal-pull', 'vertical-pull', 'squat', 'hinge', 'single-leg'];
+/** Isolation exercises whose catalog pattern is a compound one (they still get the isolation range). */
+const ISOLATION_IDS: readonly string[] = ['straight-arm-pulldown', 'back-extension', 'glute-bridge'];
+
+export function pplPrescriptionFor(exerciseId: string) {
+  const ex = exerciseById(exerciseId);
+  const compound = !!ex && COMPOUND_PATTERNS.includes(ex.pattern) && !ISOLATION_IDS.includes(ex.id);
+  return compound ? PPL_PRESCRIPTION : PPL_ISOLATION_PRESCRIPTION;
+}
+
+/** Day lists per weekly training-day count. 5 = the user's PPLPP (legs once a week). */
+const DAY_SETS: Record<number, readonly PplDayId[]> = {
+  3: ['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a'],
+  5: ['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a', 'ppl-push-b', 'ppl-pull-b'],
+  6: PPL_DAY_IDS,
+};
+
+/** Sessions shorter than this keep only the first SHORT_SESSION_SLOTS slots (highest priority first). */
+const SHORT_SESSION_MINUTES = 45;
+const SHORT_SESSION_SLOTS = 4;
 
 interface Slot {
   /** Preferred exercise ids, best first. */
@@ -106,17 +137,24 @@ export interface GeneratedPpl {
   substitutions: PplSubstitution[];
 }
 
-/** 6 training days = A/B twice a week; 3 days = one PPL round (A). Other counts are refused. */
+/**
+ * 6 training days = A/B twice a week; 5 = PPLPP (legs once); 3 = one PPL round (A).
+ * Other counts are refused.
+ */
 export function generatePplProgram(facts: TrainingProfileFacts): GeneratedPpl {
-  const ids: readonly PplDayId[] =
-    facts.trainingDays.length === 6 ? PPL_DAY_IDS : facts.trainingDays.length === 3 ? PPL_DAY_IDS.slice(0, 3) : [];
-  if (ids.length === 0) throw new ProgramError('day-count');
+  const ids = DAY_SETS[facts.trainingDays.length];
+  if (!ids) throw new ProgramError('day-count');
+  const kindOf = (d: PplDayId) => d.split('-')[1]; // push | pull | legs
+  const short = facts.sessionMinutes !== null && facts.sessionMinutes < SHORT_SESSION_MINUTES;
   const substitutions: PplSubstitution[] = [];
   const days: ProgramDay[] = ids.map((dayId, i) => {
     const t = TEMPLATE[dayId];
+    const exposures = ids.filter((d) => kindOf(d) === kindOf(dayId)).length;
+    // A muscle group trained once a week gets a third set so its weekly volume is not halved.
+    const sets = exposures === 1 ? 3 : PPL_PRESCRIPTION.sets;
     const exercises: PrescribedExercise[] = [];
     const used = new Set<string>();
-    for (const slot of t.slots) {
+    for (const slot of short ? t.slots.slice(0, SHORT_SESSION_SLOTS) : t.slots) {
       const ok = (id: string) => {
         const ex = exerciseById(id);
         return !!ex && !used.has(id) && isAvailable(ex, facts.equipment, facts.limitations);
@@ -126,11 +164,11 @@ export function generatePplProgram(facts: TrainingProfileFacts): GeneratedPpl {
       if (pick !== slot.prefer[0]) substitutions.push({ dayId, wanted: slot.prefer[0], used: pick });
       if (!pick) continue;
       used.add(pick);
-      exercises.push({ exerciseId: pick, ...PPL_PRESCRIPTION, targetLoad: null });
+      exercises.push({ exerciseId: pick, ...pplPrescriptionFor(pick), sets, targetLoad: null });
     }
     if (exercises.length === 0) {
       // Never an empty day: an unrestricted bodyweight core exercise is always possible.
-      exercises.push({ exerciseId: 'dead-bug', ...PPL_PRESCRIPTION, targetLoad: null });
+      exercises.push({ exerciseId: 'dead-bug', ...PPL_ISOLATION_PRESCRIPTION, sets, targetLoad: null });
     }
     return { id: dayId, title: t.title, weekday: facts.trainingDays[i], exercises };
   });

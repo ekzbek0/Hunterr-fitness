@@ -77,8 +77,8 @@ describe.each(backends)('coach service ($name)', (backend) => {
     expect((await repo.transaction((tx) => tx.listPlans(10))).length).toBe(1);
   });
 
-  it('PPL needs 3 or 6 training days', async () => {
-    ok(await service.confirmTrainingProfile(DRAFT_TRAINING_PROFILE));
+  it('PPL needs 3, 5 or 6 training days', async () => {
+    ok(await service.confirmTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 2, 4, 6] }));
     expect(await coach.proposePpl()).toMatchObject({ status: 'rejected', reason: 'invalid' });
     // Three days: the A rotation only, accepted like the six-day plan.
     ok(await service.confirmTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 2, 4] }));

@@ -292,3 +292,13 @@ task-day travel policy, persistence adapter, versions, and sync conflict policy.
 - 2026-12-09 (yorum eklemeleri): Plaka hesaplayıcı ve ısınma önerisi yalnız bilgidir,
   kaydı veya planı değiştirmez. CSV dışa aktarma yalnız bitmiş antrenman setlerini
   içerir (ölçüm, sağlık, fotoğraf yok), formül enjeksiyonuna karşı korunur.
+- 2026-12-13 (antrenman programı v2): Yük artışı sınırı tekrar aralığına bağlandı:
+  artış / yük <= (üst - alt tekrar) / (30 + alt tekrar + 2), en az %5, en fazla %15
+  (6-8: %5,26; 8-12: %10). Gerekçe: sabit %5 ile 16 kg dambılda 1 kg (%6,25) veya 40 kg
+  kabloda 5 kg (%12,5) hiç önerilemiyor, hareket sonsuza dek aynı yükte kalıyordu.
+  Artış yine yalnız öneridir, kullanıcı onayı ve teknik onayı gerekir. Koç PPL şablonu
+  v2: çok eklemli 2 × 6-8, izole 2 × 8-12 (kullanıcının 2 set ağır tercihi korunur, izole
+  hareketlerde 8 tekrar alt sınır), haftada bir kez çalışan kas grubuna 3. set, 5 günlük
+  PPLPP desteği (bacak haftada bir kez, önizlemede söylenir), 45 dk altı seansta ilk 4
+  hareket, önizlemede kas grubu başına haftalık doğrudan set. Kabul edilmiş planlar
+  kendiliğinden değişmez; yeni şablon yalnız yeniden önizleyip kabul edince gelir.

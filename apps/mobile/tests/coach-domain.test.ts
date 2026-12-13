@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { runCoach, COACH_PIPELINE, type CoachInput } from '@/domain/coach/orchestrator';
 import { evaluateHealth, validateHealthMarker, type HealthMarker } from '@/domain/coach/health';
 import { mesocycleWeek } from '@/domain/coach/mesocycle';
-import { generatePplProgram, PPL_DAY_IDS } from '@/domain/coach/ppl';
+import { generatePplProgram, PPL_DAY_IDS, pplPrescriptionFor } from '@/domain/coach/ppl';
+import { primaryMuscle, weeklyMuscleVolume } from '@/domain/training/volume';
 import { RISK_CARDS, COMMON_RISK_CARD, containsDoseOrProtocol } from '@/domain/coach/risk-cards';
 import { coachSafety } from '@/domain/coach/safety';
 import { SUPPLEMENTS, supplementAdvice } from '@/domain/coach/supplements';
@@ -21,15 +22,24 @@ import { suggestCore } from '@/domain/training/readiness';
 const fullGym = validateTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 1, 2, 3, 4, 5] });
 
 describe('PPL generator (Koç: Antrenman Mimarı)', () => {
-  it('builds the six-day A/B split as 2 heavy sets of 6-8 reps at RIR 2', () => {
+  it('builds the six-day A/B split: 2 sets, compounds 6-8, isolation 8-12, RIR 2', () => {
     const { program } = generatePplProgram(fullGym);
     expect(program.days.map((d) => d.id)).toEqual([...PPL_DAY_IDS]);
     expect(program.days.map((d) => d.title)).toEqual(['İtiş A', 'Çekiş A', 'Bacak A', 'İtiş B', 'Çekiş B', 'Bacak B']);
     expect(program.days.map((d) => d.weekday)).toEqual([0, 1, 2, 3, 4, 5]);
     for (const d of program.days) {
       expect(d.exercises.length).toBe(6);
-      for (const e of d.exercises) expect([e.sets, e.repMin, e.repMax, e.targetRir]).toEqual([2, 6, 8, 2]);
+      for (const e of d.exercises) {
+        expect([e.sets, e.targetRir]).toEqual([2, 2]);
+        expect([e.repMin, e.repMax]).toEqual([pplPrescriptionFor(e.exerciseId).repMin, pplPrescriptionFor(e.exerciseId).repMax]);
+      }
     }
+    const push = program.days[0].exercises;
+    expect(push.find((e) => e.exerciseId === 'bb-bench-press')).toMatchObject({ repMin: 6, repMax: 8 });
+    expect(push.find((e) => e.exerciseId === 'cable-lateral-raise')).toMatchObject({ repMin: 8, repMax: 12 });
+    // Isolation by movement even when the catalog pattern is a compound one.
+    expect(pplPrescriptionFor('straight-arm-pulldown').repMin).toBe(8);
+    expect(pplPrescriptionFor('hip-thrust').repMin).toBe(6);
     expect(program.days[0].exercises[0].exerciseId).toBe('bb-bench-press');
     expect(program.days[2].exercises[0].exerciseId).toBe('hack-squat');
     // Passes the same deterministic validation as any other program.
@@ -57,10 +67,42 @@ describe('PPL generator (Koç: Antrenman Mimarı)', () => {
     expect(validateProgram(program, home)).toEqual(program);
   });
 
-  it('three days give one PPL round; other day counts are refused', () => {
+  it('three days give one PPL round with 3 sets each; other day counts are refused', () => {
     const three = validateTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 2, 4] });
-    expect(generatePplProgram(three).program.days.map((d) => d.id)).toEqual(['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a']);
-    expect(() => generatePplProgram(validateTrainingProfile(DRAFT_TRAINING_PROFILE))).toThrow(/day-count/);
+    const p3 = generatePplProgram(three).program;
+    expect(p3.days.map((d) => d.id)).toEqual(['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a']);
+    // Each muscle group is trained once a week: a third set keeps weekly volume from halving.
+    for (const d of p3.days) for (const e of d.exercises) expect(e.sets).toBe(3);
+    for (const n of [[0, 2], [0, 1, 2, 3]]) {
+      expect(() => generatePplProgram(validateTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: n }))).toThrow(/day-count/);
+    }
+  });
+
+  it('five days give PPLPP: push/pull twice at 2 sets, the single legs day at 3 sets', () => {
+    const five = validateTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 1, 2, 3, 4] });
+    const { program } = generatePplProgram(five);
+    expect(program.days.map((d) => d.id)).toEqual(['ppl-push-a', 'ppl-pull-a', 'ppl-legs-a', 'ppl-push-b', 'ppl-pull-b']);
+    for (const d of program.days) for (const e of d.exercises) expect(e.sets).toBe(d.id === 'ppl-legs-a' ? 3 : 2);
+    expect(validateProgram(program, five)).toEqual(program);
+    const quads = weeklyMuscleVolume(program).find((v) => v.muscle === 'quads')!;
+    expect(quads.days).toBe(1);
+  });
+
+  it('sessions under 45 minutes keep the first 4 slots of each day', () => {
+    const short = validateTrainingProfile({ ...DRAFT_TRAINING_PROFILE, trainingDays: [0, 1, 2, 3, 4, 5], sessionMinutes: 40 });
+    const { program } = generatePplProgram(short);
+    for (const d of program.days) expect(d.exercises.length).toBe(4);
+    expect(program.days[0].exercises.map((e) => e.exerciseId)).toEqual(generatePplProgram(fullGym).program.days[0].exercises.slice(0, 4).map((e) => e.exerciseId));
+  });
+
+  it('weekly volume counts direct sets per primary muscle and training days', () => {
+    const v = weeklyMuscleVolume(generatePplProgram(fullGym).program);
+    const by = Object.fromEntries(v.map((x) => [x.muscle, x]));
+    expect(by.chest).toEqual({ muscle: 'chest', sets: 10, days: 2 });
+    expect(by.back).toEqual({ muscle: 'back', sets: 12, days: 2 });
+    expect(by['side-delts']).toEqual({ muscle: 'side-delts', sets: 4, days: 2 });
+    expect(by.glutes).toEqual({ muscle: 'glutes', sets: 2, days: 1 });
+    expect(primaryMuscle('nope')).toBeNull();
   });
 
   it('new catalog entries are complete', () => {

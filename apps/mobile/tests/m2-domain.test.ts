@@ -14,6 +14,7 @@ import { diffPrograms, generateProgram, ProgramError, validateProgram, type Pres
 import { DRAFT_TRAINING_PROFILE, validateTrainingProfile } from '@/domain/training/profile';
 import {
   evaluateProgression,
+  incrementCapHundredths,
   validateIncrement,
   type ConfirmedIncrement,
   type EvidenceSet,
@@ -184,12 +185,29 @@ describe('double progression proposal', () => {
     ).toMatchObject({ kind: 'rebaseline', reasons: ['training-gap'] });
   });
 
-  it('smallest increment above the 5% cap preserves the load (no rounding up)', () => {
-    const light = [sess('b', '2026-11-13', ws(3, { load: 40 })), sess('a', '2026-11-09', ws(3, { load: 40 }))];
-    expect(evaluateProgression(input({ history: light }))).toMatchObject({ kind: 'hold', reasons: ['increment-over-cap'] });
-    // Exactly 5% is allowed: 2.5 / 50.
-    const fifty = [sess('b', '2026-11-13', ws(3, { load: 50 })), sess('a', '2026-11-09', ws(3, { load: 50 }))];
-    expect(evaluateProgression(input({ history: fifty }))).toMatchObject({ kind: 'increase', after: { load: 52.5 } });
+  it('rep-range-aware cap: 5% floor, Epley rep-reset bound, 15% ceiling', () => {
+    expect(incrementCapHundredths(6, 8)).toBe(526); // 2 / (30 + 6 + 2)
+    expect(incrementCapHundredths(8, 12)).toBe(1000); // 4 / 40
+    expect(incrementCapHundredths(10, 15)).toBe(1190);
+    expect(incrementCapHundredths(8, 8)).toBe(500); // fixed reps: flat 5% floor
+    expect(incrementCapHundredths(5, 30)).toBe(1500); // ceiling
+  });
+
+  it('smallest increment above the cap preserves the load (no rounding up)', () => {
+    const at = (load: number) => [sess('b', '2026-11-13', ws(3, { load })), sess('a', '2026-11-09', ws(3, { load }))];
+    // 8-12: 2.5 / 20 = 12.5% > 10%.
+    expect(evaluateProgression(input({ history: at(20) }))).toMatchObject({ kind: 'hold', reasons: ['increment-over-cap'] });
+    // Exactly 10% is allowed in 8-12: 2.5 / 25.
+    expect(evaluateProgression(input({ history: at(25) }))).toMatchObject({ kind: 'increase', after: { load: 27.5 }, percentHundredths: 1000 });
+    // 6-8: 2.5 / 40 = 6.25% > 5.26%; 2.5 / 50 = 5% is fine.
+    const heavy: PrescribedExercise = { ...BENCH, repMin: 6, repMax: 8 };
+    const h = (load: number) =>
+      [sess('b', '2026-11-13', ws(3, { load, reps: 8 })), sess('a', '2026-11-09', ws(3, { load, reps: 8 }))].map((x) => ({
+        ...x,
+        prescription: { sets: 3, repMin: 6, repMax: 8 },
+      }));
+    expect(evaluateProgression(input({ current: heavy, history: h(40) }))).toMatchObject({ kind: 'hold', reasons: ['increment-over-cap'] });
+    expect(evaluateProgression(input({ current: heavy, history: h(50) }))).toMatchObject({ kind: 'increase', after: { load: 52.5 } });
   });
 
   it('only the user-confirmed increment for the same equipment AND unit is used', () => {
@@ -222,8 +240,13 @@ describe('double progression proposal', () => {
       before: { load: 22, convention: 'per-dumbbell' },
       after: { load: 23, convention: 'per-dumbbell' },
     });
-    // 1 kg on a 16 kg dumbbell is 6.25% > 5%: hold.
+    // 1 kg on a 16 kg dumbbell is 6.25%: within the 10% cap of 8-12 (previously stuck forever under a flat 5%).
     expect(evaluateProgression(input({ exerciseId: 'db-bench-press', current: db, history: h(16), increments: inc }))).toMatchObject({
+      kind: 'increase',
+      after: { load: 17 },
+    });
+    // 1 kg on 8 kg is 12.5% > 10%: hold.
+    expect(evaluateProgression(input({ exerciseId: 'db-bench-press', current: db, history: h(8), increments: inc }))).toMatchObject({
       kind: 'hold',
       reasons: ['increment-over-cap'],
     });
