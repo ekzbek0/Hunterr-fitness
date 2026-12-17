@@ -8,6 +8,13 @@ on:
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-web-checks.yml'
+  # Checks every pull request into main before it is merged.
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile-web-checks.yml'
 
 # This workflow can read code only. It has no publishing or deployment step.
 permissions:
@@ -46,5 +53,5 @@ jobs:
         run: npm run export:web
       - name: Install lockfile-matched Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run all six web acceptance flows
+      - name: Run all web acceptance flows
         run: npm run test:web
